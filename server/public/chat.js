@@ -13,7 +13,7 @@
     set: (k, v) => safe(() => localStorage.setItem(k, JSON.stringify(v))),
     del: k => safe(() => localStorage.removeItem(k)),
   };
-  const K = { lang: 'bimasathi-language', hands: 'bimasathi-handsfree', draft: 'bimasathi-chat-draft', reports: 'bimasathi-chat-reports', rejected: 'bimasathi-camera-claims' };
+  const K = { lang: 'bimasathi-language', hands: 'bimasathi-handsfree', draft: 'bimasathi-chat-draft', reports: 'bimasathi-chat-reports', pending: 'bimasathi-chat-pending', rejected: 'bimasathi-camera-claims' };
   const FIELDS = ['crop', 'cause', 'date', 'area', 'damage', 'village'];
   const FIELD_ICON = { crop: '🌾', cause: '⛈️', date: '📅', area: '📐', damage: '💔', village: '🏡' };
   const HOUR = 3600000, DAY = 24 * HOUR, LIMIT_H = 72;
@@ -306,8 +306,25 @@
   const pad = n => String(n).padStart(2, '0');
   const newRef = () => { const d = new Date(); return 'BS' + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + Math.floor(1000 + Math.random() * 9000); };
   const spell = ref => ref.split('').join(' ');
+  // Send the finished report to the operator desk. Offline: keep it on the phone and send later.
+  const toServer = (c, photos, l) => ({ crop: c.crop, cause: c.cause, lossAt: c.date.ms, areaAcres: c.area.acres,
+    areaSaid: `${c.area.n} ${c.area.unit}`, damagePct: c.damage.pct, village: c.village, photos, lang: l });
+  async function post(body) {
+    const r = await fetch('/api/chat-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw Object.assign(new Error('send failed'), { status: r.status });
+    return (await r.json()).ref;
+  }
+  async function flushPending() {
+    const pending = store.get(K.pending, []); if (!pending.length || !navigator.onLine) return;
+    const left = [];
+    for (const item of pending) { try { await post(item.body); } catch (e) { if (e.status !== 400) left.push(item); } }
+    store.set(K.pending, left);
+  }
   async function submit() {
-    const ref = newRef();
+    const body = toServer(S.claim, S.photos, lang);
+    let ref = null;
+    if (navigator.onLine) { try { ref = await post(body); } catch { ref = null; } }
+    if (!ref) { ref = newRef(); const q = store.get(K.pending, []); q.push({ ref, body }); store.set(K.pending, q); }
     const reports = store.get(K.reports, []); reports.push({ ref, claim: S.claim, photos: S.photos, lang, sentAt: Date.now() }); store.set(K.reports, reports);
     const wrap = document.createElement('div');
     const p = document.createElement('p'); p.textContent = t('submitted', { ref: '' }).replace(/[\s.।]+$/, '');
@@ -487,7 +504,7 @@
     if (off) save();
   }
   window.addEventListener('offline', net);
-  window.addEventListener('online', () => { net(); bot(t('backOnline'), { speak: false }); });
+  window.addEventListener('online', () => { net(); bot(t('backOnline'), { speak: false }); flushPending(); });
 
   // ---------- wiring ----------
   function syncHands() { $('hands').setAttribute('aria-pressed', String(handsFree)); store.set(K.hands, handsFree); }
@@ -513,6 +530,7 @@
     return turn([t('greet'), t('greet2')]);
   }
   $('start-btn').addEventListener('click', start);
+  flushPending();
   translateStatic(); syncHands(); renderDeadline();
   $('start-btn').focus();
 })();

@@ -43,6 +43,7 @@
       case 'chat': return location.assign('/chat.html');
       case 'home': return location.assign('/');
       case 'operator': return location.assign('/operator.html');
+      case 'desk': return location.assign('/desk.html');
       case 'back': return history.back();
       case 'read': return readPage();
       default: return say(t('navHelp'));

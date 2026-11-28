@@ -15,6 +15,7 @@ async function migrate(pool) {
     await pool.query(sql);
     await pool.query(await fs.readFile(path.join(__dirname, 'workspace-schema.sql'), 'utf8'));
     await pool.query(await fs.readFile(path.join(__dirname, 'ai-schema.sql'), 'utf8'));
+    await pool.query(await fs.readFile(path.join(__dirname, 'voice-desk-schema.sql'), 'utf8'));
 }
 
 async function transaction(pool, operation) {

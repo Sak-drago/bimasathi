@@ -12,6 +12,7 @@ const { installSessions } = require('./sessions');
 const { installPublicWorkspace, installWorkspaceApi, requireRole } = require('./workspace-api');
 const { installIntelligenceApi, installWelcomeVoice } = require('./intelligence-api');
 const { installFarmerVoice } = require('./farmer-voice');
+const { installPublicChatReports, installVoiceDesk } = require('./voice-desk');
 
 function createApp(pool, config) {
     const app = express();
@@ -28,12 +29,11 @@ function createApp(pool, config) {
         catch { res.status(503).json({ ok: false }); }
     });
     // Tells the pages which features have keys, so they can show "key not set" instead of failing.
-    const farmerVoice = installFarmerVoice(app, config);
     app.get('/api/demo-info', (req, res) => res.json({
         demoMode: config.demoMode,
         demoPassword: config.demoMode ? config.operatorPassword : undefined,
         keys: { sarvam: Boolean(config.sarvamKey), whatsapp: Boolean(config.metaToken && config.phoneId) },
-        serverVoice: farmerVoice.available(),
+        serverVoice: Boolean(config.sarvamKey && config.speechOutputEnabled),
     }));
     // The old stand-alone camera page now lives inside the chat.
     app.get('/camera.html', (req, res) => res.redirect(301, '/chat.html#rejected'));
@@ -70,9 +70,12 @@ function createApp(pool, config) {
     });
     installPublicWorkspace(app,pool,config);
     installWelcomeVoice(app,config);
+    installFarmerVoice(app, config); // public, but only same-site pages may call it
+    installPublicChatReports(app, pool);
     installSessions(app,pool,config);
     installIntelligenceApi(app,pool,config);
     installWorkspaceApi(app,pool,config);
+    installVoiceDesk(app, pool, config);
     app.get('/api/setup', async (req, res) => {
         requireRole(req.actor);
         const queue = await pool.query(`SELECT 'inbox' AS queue,status,count(*)::integer AS count FROM inbox GROUP BY status

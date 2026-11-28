@@ -95,8 +95,21 @@
     return { ms: d.getTime(), daysAgo, night };
   }
 
+  // True for words that carry farm meaning (crop, cause, unit, day, number...), so they are never
+  // mistaken for a village or a person's name.
+  function isFarmWord(t, lex) {
+    if (/\d/.test(t) || lex.stopWords.includes(t)) return true;
+    const groups = [lex.villageWords, lex.nameWords, lex.crops, lex.causes, lex.units, lex.damage, lex.percentWords, lex.dayWords, lex.dateWords, lex.nightWords, lex.numbers, lex.days];
+    return groups.some(g => g && JSON.stringify(g) && flat(g).some(w => tokenHit(t, w)));
+  }
+  const flatCache = new WeakMap();
+  function flat(g) {
+    if (flatCache.has(g)) return flatCache.get(g);
+    const out = []; const walk = x => { if (typeof x === 'string') out.push(x); else if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') { Object.keys(x).forEach(k => isNaN(k) && out.push(k)); Object.values(x).forEach(walk); } };
+    walk(g); const res = out.filter(w => w.length > 1); flatCache.set(g, res); return res;
+  }
   function parseVillage(toks, lex, { direct = false } = {}) {
-    const skip = t => lex.stopWords.includes(t) || lex.villageWords.some(w => tokenHit(t, w)) || /^\d/.test(t);
+    const skip = t => lex.stopWords.includes(t) || lex.villageWords.some(w => tokenHit(t, w)) || /^\d/.test(t) || (!direct && isFarmWord(t, lex));
     const pretty = t => isLatin(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
     if (direct) { // answer to "which village?": take the first real words
       const kept = toks.filter(t => !skip(t) && !lex.yes.includes(t)).slice(0, 2);
@@ -142,6 +155,37 @@
     return null;
   }
 
-  const api = { norm, tokens, parse, answer, intent, fieldNamed, navTarget, scriptLang };
+  // Operator desk: pull a farmer's name and mobile number out of one spoken line.
+  // Name only when clearly marked ("naam Ramesh Kumar") or when the line STARTS with a short
+  // chunk that holds no farm words ("Ramesh Kumar, Sitapur, kal ole..."). Never guessed otherwise.
+  function parsePerson(text, lex) {
+    const out = {};
+    // Mobile number: join spoken digit groups ("98765 43210") but stop at 10 digits,
+    // so a following number ("3 din pehle") is not glued on.
+    const seq = norm(text).split(' ');
+    for (let i = 0; i < seq.length && !out.phone; i++) {
+      let acc = '';
+      for (let j = i; j < seq.length && /^\+?\d+$/.test(seq[j]); j++) {
+        acc += seq[j].replace('+', '');
+        const local = acc.replace(/^(91|0)(?=\d{10}$)/, '');
+        if (/^[6-9]\d{9}$/.test(local)) { out.phone = local; break; }
+        if (acc.length >= 12) break;
+      }
+    }
+    const farmWord = t => isFarmWord(t, lex);
+    const pretty = t => isLatin(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+    const toks = tokens(text);
+    for (let i = 0; i < toks.length; i++) {
+      if (!lex.nameWords.some(w => tokenHit(toks[i], w))) continue;
+      const after = []; for (let j = i + 1; j < toks.length && after.length < 3 && !farmWord(toks[j]); j++) after.push(toks[j]);
+      const before = []; for (let j = i - 1; j >= 0 && before.length < 3 && !farmWord(toks[j]); j--) before.unshift(toks[j]);
+      const pick = after.length ? after : before; // "naam Ramesh" or "Ramesh naam hai"
+      if (pick.length) { out.name = pick.map(pretty).join(' '); return out; }
+    }
+    const first = tokens(String(text).split(/[,،।\n]/)[0]);
+    if (first.length >= 1 && first.length <= 3 && first.every(t => !farmWord(t))) out.name = first.map(pretty).join(' ');
+    return out;
+  }
+  const api = { norm, tokens, parse, parsePerson, answer, intent, fieldNamed, navTarget, scriptLang };
   if (typeof module !== 'undefined') module.exports = api; else root.BimaUnderstand = api;
 })(typeof window !== 'undefined' ? window : globalThis);

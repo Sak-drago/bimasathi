@@ -1293,7 +1293,12 @@ window.BIMA_LANG.lexicon = {
     stop: ['stop', 'ruko', 'chup', 'रुको', 'रुकिए', 'चुप', 'थांबा', 'ਰੁਕੋ', 'ਚੁੱਪ', 'থামো', 'থামুন', 'રોકો', 'ನಿಲ್ಲಿಸು', 'நிறுத்து', 'ఆపు', 'നിർത്തൂ', 'ରୁହ']
   },
   // page navigation words for the floating voice button
+  // operator voice desk: "naam Ramesh", "save karo", "list padho"
+  nameWords: ['naam', 'name', 'नाम', 'ਨਾਮ', 'ਨਾਂ', 'নাম', 'નામ', 'ಹೆಸರು', 'பெயர்', 'పేరు', 'പേര്', 'ନାମ', 'नाव'],
+  saveWords: ['save', 'sev', 'saheja', 'jama', 'सेव', 'सहेज', 'जमा', 'ਸੇਵ', 'ਜਮ੍ਹਾ', 'সেভ', 'સેવ', 'ಸೇವ್', 'சேமி', 'సేవ్', 'സേവ്', 'ସେଭ', 'जतन'],
+  clearWords: ['clear', 'reset', 'naya', 'nayi', 'new', 'साफ', 'नया', 'नई', 'ਨਵਾਂ', 'নতুন', 'નવું', 'ಹೊಸ', 'புதிய', 'కొత్త', 'പുതിയ', 'ନୂଆ', 'नवीन'],
   nav: {
+    desk: ['desk', 'list', 'suchi', 'queue', 'डेस्क', 'सूची', 'लिस्ट', 'ਸੂਚੀ', 'তালিকা', 'યાદી', 'ಪಟ್ಟಿ', 'பட்டியல்', 'జాబితా', 'പട്ടിക', 'ତାଲିକା', 'यादी'],
     chat: ['chat', 'talk', 'baat', 'shuru', 'start', 'claim', 'nuksan', 'report', 'बात', 'शुरू', 'नुकसान', 'क्लेम', 'बोला', 'ਗੱਲ', 'ਸ਼ੁਰੂ', 'কথা', 'શરૂ', 'વાત', 'ಮಾತನಾಡು', 'பேசு', 'మాట్లాడు', 'സംസാരിക്ക', 'କଥା'],
     home: ['home', 'ghar', 'होम', 'घर', 'मुख्य', 'ਹੋਮ', 'ਘਰ', 'হোম', 'હોમ', 'ಹೋಮ್', 'முகப்பு', 'హోమ్', 'ഹോം', 'ହୋମ'],
     operator: ['operator', 'csc', 'ऑपरेटर', 'आपरेटर', 'ਓਪਰੇਟਰ', 'অপারেটর', 'ઓપરેટર', 'ಆಪರೇಟರ್', 'ஆபரேட்டர்', 'ఆపరేటర్', 'ഓപ്പറേറ്റര', 'ଅପରେଟର'],
@@ -1304,3 +1309,50 @@ window.BIMA_LANG.lexicon = {
   scripts: [['pa', /[਀-੿]/], ['bn', /[ঀ-৿]/], ['gu', /[઀-૿]/], ['od', /[଀-୿]/], ['ta', /[஀-௿]/],
     ['te', /[ఀ-౿]/], ['kn', /[ಀ-೿]/], ['ml', /[ഀ-ൿ]/], ['hi', /[ऀ-ॿ]/]]
 };
+
+// ======================================================================
+// OPERATOR VOICE DESK LINES (merged into BIMA_LANG.text; other languages fall back to English)
+// ======================================================================
+(() => {
+  const desk = {
+    en: {
+      desk_title: 'Voice desk', desk_sub: 'Farmers sorted by hours left to report',
+      desk_newTitle: 'New report by voice', desk_hint: 'Press the mic and say all the details in one line.',
+      desk_example: 'Example: "Ramesh Kumar, phone 98765 43210, Sitapur village, hail last night, 2 acres wheat, half damaged."',
+      desk_mic: 'Speak details', desk_listening: 'Listening…',
+      desk_fName: 'Farmer name', desk_fPhone: 'Mobile', desk_fCrop: 'Crop', desk_fCause: 'Cause', desk_fDate: 'Loss date',
+      desk_fArea: 'Area (acres)', desk_fDamage: 'Damage (%)', desk_fVillage: 'Village', desk_choose: 'Choose',
+      desk_save: 'Save report', desk_clear: 'Clear', desk_readList: 'Read the list aloud', desk_refresh: 'Refresh',
+      desk_filled: 'Filled {n} of {m}.', desk_missing: 'Still needed: {list}.', desk_allFilled: 'All details filled. Say save, or press Save.',
+      desk_saved: 'Saved. Reference {ref}.', desk_needMore: 'Crop, loss date and village are needed before saving.',
+      desk_convert: '{n} {unit} is about {acres} acres. Please check.', desk_notUnderstood: 'I could not pick out any details. Please say it again.',
+      desk_signIn: 'Please sign in to the operator workspace first.', desk_signInBtn: 'Go to sign in',
+      desk_queue: 'Queue', desk_empty: 'No reports yet.', desk_viaChat: 'Farmer (via chat)',
+      desk_src_chat: 'Chat', desk_src_operator: 'Desk', desk_src_demo: 'Sample',
+      desk_hours: '{h} h left', desk_passed: 'Deadline passed', desk_noDate: 'No date',
+      desk_listIntro: '{n} farmers in the queue. Most urgent first.', desk_listItem: '{name}, {village}, {crop}: {left}.',
+      desk_hoursSpoken: '{h} hours left', desk_back: 'Operator workspace', desk_saveFailed: 'Could not save: {why}',
+      desk_photos: '{n} photos', desk_commands: 'Voice commands: "save", "clear", "read list".',
+    },
+    hi: {
+      desk_title: 'आवाज़ डेस्क', desk_sub: 'किसान, बचे घंटों के हिसाब से',
+      desk_newTitle: 'आवाज़ से नई रिपोर्ट', desk_hint: 'माइक दबाइए और सारी जानकारी एक बार में बोलिए।',
+      desk_example: 'जैसे: "रमेश कुमार, फ़ोन 98765 43210, सीतापुर गाँव, कल रात ओले, दो एकड़ गेहूँ, आधा खराब।"',
+      desk_mic: 'बोलकर भरें', desk_listening: 'सुन रहे हैं…',
+      desk_fName: 'किसान का नाम', desk_fPhone: 'मोबाइल', desk_fCrop: 'फसल', desk_fCause: 'कारण', desk_fDate: 'नुकसान की तारीख',
+      desk_fArea: 'ज़मीन (एकड़)', desk_fDamage: 'नुकसान (%)', desk_fVillage: 'गाँव', desk_choose: 'चुनें',
+      desk_save: 'रिपोर्ट सेव करें', desk_clear: 'साफ़ करें', desk_readList: 'सूची पढ़कर सुनाओ', desk_refresh: 'ताज़ा करें',
+      desk_filled: '{m} में से {n} भरे।', desk_missing: 'अभी चाहिए: {list}।', desk_allFilled: 'सब भर गया। सेव बोलिए, या सेव दबाइए।',
+      desk_saved: 'सेव हो गया। नंबर {ref}।', desk_needMore: 'सेव करने से पहले फसल, तारीख और गाँव चाहिए।',
+      desk_convert: '{n} {unit} मतलब लगभग {acres} एकड़। कृपया जाँच लें।', desk_notUnderstood: 'कोई जानकारी समझ नहीं आई। फिर से बोलिए।',
+      desk_signIn: 'पहले ऑपरेटर वर्कस्पेस में साइन इन करें।', desk_signInBtn: 'साइन इन करें',
+      desk_queue: 'सूची', desk_empty: 'अभी कोई रिपोर्ट नहीं।', desk_viaChat: 'किसान (चैट से)',
+      desk_src_chat: 'चैट', desk_src_operator: 'डेस्क', desk_src_demo: 'नमूना',
+      desk_hours: '{h} घंटे बचे', desk_passed: 'समय निकल गया', desk_noDate: 'तारीख नहीं',
+      desk_listIntro: 'सूची में {n} किसान। सबसे ज़रूरी पहले।', desk_listItem: '{name}, {village}, {crop}: {left}।',
+      desk_hoursSpoken: '{h} घंटे बचे', desk_back: 'ऑपरेटर वर्कस्पेस', desk_saveFailed: 'सेव नहीं हुआ: {why}',
+      desk_photos: '{n} फोटो', desk_commands: 'आवाज़ से: "सेव", "साफ़", "सूची पढ़ो"।',
+    },
+  };
+  for (const id of Object.keys(window.BIMA_LANG.text)) Object.assign(window.BIMA_LANG.text[id], desk.en, desk[id] || {});
+})();

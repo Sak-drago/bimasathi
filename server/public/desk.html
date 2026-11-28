@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b5c44">
+<title>BimaSathi · Voice desk</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/desk.css">
+<script src="/lang.js" defer></script>
+<script src="/understand.js" defer></script>
+<script src="/server-voice.js" defer></script>
+<script src="/desk.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#mic" data-t="desk_mic"></a>
+<header class="top">
+  <a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40"><span>BimaSathi<small data-t="desk_title"></small></span></a>
+  <nav class="top-links">
+    <a class="ghost" href="/operator.html" data-t="desk_back"></a>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="hi" lang="hi">हिन्दी</button>
+      <button type="button" data-lang="en" lang="en">English</button>
+    </div>
+  </nav>
+</header>
+
+<section id="signin" class="signin" hidden>
+  <p data-t="desk_signIn"></p>
+  <a class="btn primary" href="/operator.html" data-t="desk_signInBtn"></a>
+</section>
+
+<main id="desk" class="desk" hidden>
+  <section class="entry" aria-labelledby="entry-title">
+    <h1 id="entry-title" data-t="desk_newTitle"></h1>
+    <p class="hint" data-t="desk_hint"></p>
+    <div class="voice-row">
+      <button id="mic" class="mic" type="button" aria-pressed="false" aria-keyshortcuts="Alt+M"><span aria-hidden="true">🎤</span><span id="mic-label" data-t="desk_mic"></span></button>
+      <form id="say-form" class="say-form" autocomplete="off">
+        <label class="sr" for="say" data-t="desk_mic"></label>
+        <input id="say" type="text" enterkeyhint="send">
+        <button class="btn" type="submit" aria-label="Send">➤</button>
+      </form>
+    </div>
+    <p class="example" data-t="desk_example"></p>
+    <p id="heard" class="heard" hidden></p>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <form id="report" class="report" novalidate>
+      <label>       <span data-t="desk_fName"></span>    <input name="farmerName" maxlength="80"></label>
+      <label>       <span data-t="desk_fPhone"></span>   <input name="phone" inputmode="tel" maxlength="14"></label>
+      <label>       <span data-t="desk_fCrop"></span>    <select name="crop"></select></label>
+      <label>       <span data-t="desk_fCause"></span>   <select name="cause"></select></label>
+      <label>       <span data-t="desk_fDate"></span>    <input name="lossAt" type="datetime-local"></label>
+      <label>       <span data-t="desk_fArea"></span>    <input name="areaAcres" type="number" min="0.01" max="1000" step="0.01"><small id="area-note" class="note" hidden></small></label>
+      <label>       <span data-t="desk_fDamage"></span>  <input name="damagePct" type="number" min="1" max="100" step="1"></label>
+      <label>       <span data-t="desk_fVillage"></span> <input name="village" maxlength="60"></label>
+      <div class="actions">
+        <button class="btn primary big" type="submit" data-t="desk_save"></button>
+        <button id="clear" class="btn" type="button" data-t="desk_clear"></button>
+      </div>
+    </form>
+    <p class="commands" data-t="desk_commands"></p>
+  </section>
+
+  <section class="queue" aria-labelledby="queue-title">
+    <div class="queue-head">
+      <div><h2 id="queue-title" data-t="desk_queue"></h2><p class="sub" data-t="desk_sub"></p></div>
+      <div class="queue-tools">
+        <button id="read" class="btn" type="button"><span aria-hidden="true">🔊</span> <span data-t="desk_readList"></span></button>
+        <button id="refresh" class="btn" type="button" data-t="desk_refresh"></button>
+      </div>
+    </div>
+    <ol id="list" class="list" aria-live="polite"></ol>
+  </section>
+</main>
+</body>
+</html>
