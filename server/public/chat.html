@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5c44">
+<meta name="description" content="BimaSathi: report crop loss for crop insurance by speaking, in your own language.">
+<title>BimaSathi</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/chat.css">
+<link rel="stylesheet" href="/smart-camera.css">
+<script src="/lang.js" defer></script>
+<script src="/understand.js" defer></script>
+<script src="/smart-camera.js" defer></script>
+<script src="/chat.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#mic" data-t="micLabel"></a>
+
+<header class="wa-head">
+  <a class="head-btn" href="/" aria-label="Home">←</a>
+  <span class="avatar" aria-hidden="true">बी</span>
+  <div class="who">
+    <strong>BimaSathi</strong>
+    <small id="status" aria-live="polite"></small>
+  </div>
+  <button id="hands" class="head-btn pill-btn" type="button" aria-pressed="true"><span aria-hidden="true">🎧</span> <span data-t="handsFree"></span></button>
+  <button id="lang" class="head-btn" type="button" aria-haspopup="dialog">अ/A</button>
+</header>
+
+<div id="deadline" class="deadline" role="timer" aria-live="off" hidden></div>
+<div id="offline" class="offline" role="alert" hidden></div>
+<p id="voice-note" class="voice-note" hidden></p>
+
+<main id="log" class="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="BimaSathi chat"></main>
+
+<div id="chips" class="chips" role="group" aria-label="Quick answers"></div>
+
+<form id="composer" class="composer" autocomplete="off">
+  <label class="sr" for="text" data-t="typeHere"></label>
+  <input id="text" type="text" inputmode="text" enterkeyhint="send">
+  <button id="send" class="send" type="submit" aria-label="Send">➤</button>
+  <button id="mic" class="mic" type="button" aria-pressed="false"><span class="mic-icon" aria-hidden="true">🎤</span><span class="sr" data-t="micLabel"></span></button>
+</form>
+
+<div id="start" class="start" role="dialog" aria-modal="true" aria-labelledby="start-title">
+  <div class="start-card">
+    <span class="start-logo" aria-hidden="true">बी</span>
+    <button id="start-btn" class="start-btn" type="button"><span aria-hidden="true">🎤</span> <span id="start-title" data-t="tapStart"></span></button>
+    <p data-t="tapStartSub"></p>
+    <button id="start-lang" class="start-lang" type="button">अ/A</button>
+  </div>
+</div>
+
+<dialog id="lang-sheet" class="lang-sheet" aria-labelledby="lang-title">
+  <h2 id="lang-title" data-t="chooseLang"></h2>
+  <div id="lang-grid" class="lang-grid"></div>
+</dialog>
+<footer class="sr" data-t="demoNote"></footer>
+</body>
+</html>

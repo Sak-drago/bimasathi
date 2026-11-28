@@ -1,8 +1,8 @@
 'use strict';
-// Rejected-claim helper + smart photo camera. All words come from camera-lang.js.
+// Rejected-claim helper + smart photo camera. All words come from lang.js.
 // Voice uses the browser's own speech engine, so no API key is needed.
 (() => {
-  const L = window.CAMERA_LANG;
+  const L = window.BIMA_LANG;
   const $ = id => document.getElementById(id);
   const STORE = 'bimasathi-camera-claims';
   const LANG_KEY = 'bimasathi-language'; // shared with the rest of the site
