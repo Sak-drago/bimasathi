@@ -50,13 +50,25 @@
   const pickVoice = () => { const c = code().toLowerCase(); return voices.find(v => v.lang.toLowerCase().replace('_', '-') === c) || voices.find(v => v.lang.toLowerCase().startsWith(c.slice(0, 2))); };
   let speaking = false;
   const hush = () => { window.speechSynthesis?.cancel(); window.BimaVoice?.stop(); };
-  function say(text, { interrupt = true } = {}) {
+  // Bot lines are spoken with Sarvam's voice (through our server) when a key is set: clearer and
+  // the same on every phone. No key, or Sarvam fails: the phone's own voice, then text only.
+  async function say(text, opts = {}) {
+    if (window.BimaVoice && await window.BimaVoice.available()) {
+      window.speechSynthesis?.cancel();
+      speaking = true; setStatus();
+      const played = await window.BimaVoice.speak(text, lang);
+      speaking = false; setStatus();
+      if (played) { $('voice-note').hidden = true; return; }
+    }
+    return browserSay(text, opts);
+  }
+  function browserSay(text, { interrupt = true } = {}) {
     return new Promise(resolve => {
       const voice = window.speechSynthesis && pickVoice();
       if (!voice) {
         // No voice on this phone for the language: try Sarvam through our server, else show text only.
         speaking = true; setStatus();
-        return (window.BimaVoice ? window.BimaVoice.speak(text, lang) : Promise.resolve(false)).then(played => {
+        return Promise.resolve(false).then(played => {
           speaking = false; setStatus();
           if (played) $('voice-note').hidden = true;
           else if (!noVoiceShown) { $('voice-note').textContent = t('noVoice'); $('voice-note').hidden = false; noVoiceShown = true; }
