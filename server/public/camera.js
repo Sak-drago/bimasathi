@@ -29,7 +29,8 @@
   const save = (id, value) => { const all = saved(); all[id] = value; safe(() => localStorage.setItem(STORE, JSON.stringify(all))); };
   const fmtDate = ms => safe(() => new Intl.DateTimeFormat(code(), { day: 'numeric', month: 'long' }).format(ms), new Date(ms).toDateString());
   const fmtTime = ms => safe(() => new Intl.DateTimeFormat(code(), { hour: 'numeric', minute: '2-digit' }).format(ms), new Date(ms).toLocaleTimeString());
-  const newRef = () => 'BS' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + Math.floor(1000 + Math.random() * 9000);
+  const pad = n => String(n).padStart(2, '0');
+  const newRef = () => { const d = new Date(); return 'BS' + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + Math.floor(1000 + Math.random() * 9000); };
   const spellRef = ref => ref.split('').join(' ');
 
   // ---------- Speech out ----------
