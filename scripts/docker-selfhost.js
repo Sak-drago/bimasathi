@@ -1,0 +1,15 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const configDir = path.join(root, '.docker-selfhost');
+fs.mkdirSync(configDir, { recursive: true });
+const configFile = path.join(configDir, 'config.json');
+if (!fs.existsSync(configFile)) fs.writeFileSync(configFile, '{}\n');
+const args = ['--config', configDir];
+if (process.platform === 'win32') args.push('--host', 'npipe:////./pipe/dockerDesktopLinuxEngine');
+args.push('compose', '--env-file', path.join(root, '.env.selfhost'), ...process.argv.slice(2));
+const child = spawn(process.platform === 'win32' ? 'docker.exe' : 'docker', args, { cwd: root, stdio: 'inherit', windowsHide: true });
+child.on('error', error => { console.error('Docker could not start:', error.code); process.exitCode = 1; });
+child.on('exit', code => { process.exitCode = code ?? 1; });

@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# AWS SAM build artifacts
+.aws-sam/
+.sam-appdata/
+.sam-temp/
+.sam-runtime/
+
+# Environment variables (contains secrets!)
+.env
+.env.*
+!.env.example
+dashboard/.env
+dashboard/.env.*
+!dashboard/.env.example
+
+# SAM deploy config (contains secrets!)
+samconfig.toml
+samconfig.*.toml
+
+# Common local secret/certificate files
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Misc
+stack-events.json
+*.log
+.DS_Store
+data/
+.tools/
+.docker-selfhost/
+BimaSathi-Ready-to-Run.zip
+
+# Internal docs
+*.docx
+node_modules/

@@ -1,0 +1,34 @@
+{
+    "name": "bimasathi",
+    "version": "1.0.0",
+    "description": "BimaSathi — WhatsApp-first, voice-enabled AI crop insurance claim assistant for Indian farmers",
+    "private": true,
+    "scripts": {
+        "start": "node server/index.js",
+        "dev": "node --watch server/index.js",
+        "setup": "node scripts/setup-selfhost.js",
+        "test": "node --test server/test/*.test.js",
+        "whatsapp:check": "node scripts/whatsapp-setup.js check",
+        "whatsapp:subscribe": "node scripts/whatsapp-setup.js subscribe",
+        "whatsapp:refresh-webhook": "node scripts/refresh-webhook.js",
+        "whatsapp:finish-setup": "node scripts/finish-whatsapp-setup.js",
+        "wispr:check": "node scripts/wispr-setup.js check",
+        "wispr:enable": "node scripts/wispr-setup.js enable",
+        "ai:check": "node scripts/ai-setup.js check",
+        "ai:test": "node scripts/ai-setup.js test",
+        "ai:enable": "node scripts/ai-setup.js enable",
+        "docker:up": "node scripts/docker-selfhost.js up -d --build",
+        "docker:down": "node scripts/docker-selfhost.js down",
+        "docker:logs": "node scripts/docker-selfhost.js logs --tail=80 app"
+    },
+    "dependencies": {
+        "express": "^5.1.0",
+        "pdfkit": "^0.21.0",
+        "pg": "^8.16.3",
+        "sharp": "^0.35.5"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.65.1",
+        "eslint": "^8.56.0"
+    }
+}

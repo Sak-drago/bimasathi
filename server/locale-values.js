@@ -1,0 +1,8 @@
+'use strict';
+const starts=[0x0966,0x09e6,0x0a66,0x0ae6,0x0b66,0x0be6,0x0c66,0x0ce6,0x0d66];
+function digits(value){return String(value||'').replace(/[\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/gu,char=>String(char.charCodeAt(0)-starts.find(start=>char.charCodeAt(0)>=start&&char.charCodeAt(0)<start+10)));}
+const units={acres:['acre','acres','एकड़','एकड़','एकर','একর','એકર','ಎಕರೆ','ಎಕರೆಗಳು','ਏਕੜ','ஏக்கர்','ஏக்கர்கள்','ఎకరం','ఎకరాలు','ఎకరాల','ഏക്കർ','ഏക്കര്‍','ଏକର'],hectares:['hectare','hectares','ha','हेक्टेयर','हेक्टर','হেক্টর','હેક્ટર','ಹೆಕ್ಟೇರ್','ਹੈਕਟੇਅਰ','ஹெக்டேர்','హెక్టారు','హెక్టార్లు','ഹെക്ടർ','ഹെക്ടര്‍','ହେକ୍ଟର']};
+function area(value){const match=digits(value).normalize('NFC').trim().replace(/[।.!]+$/u,'').match(/^(\d+(?:\.\d+)?)\s*(.+)$/u);if(!match)return null;const unit=Object.keys(units).find(key=>units[key].some(name=>name===match[2].toLowerCase()));if(!unit||Number(match[1])<=0||Number(match[1])>100000)return null;return {value:Number(match[1]),unit};}
+function quotedArea(value){const text=digits(value).normalize('NFC');for(const match of text.matchAll(/\d+(?:\.\d+)?\s*[^\d\s,.;।]+/gu)){const parsed=area(match[0]);if(parsed)return parsed;}return null;}
+function unknownPolicy(value){return ['unknown','not known',"don't know",'नहीं पता','पता नहीं','माहित नाही','জানি না','জানা নেই','ખબર નથી','મને ખબર નથી','ಗೊತ್ತಿಲ್ಲ','ಪತ್ತೆ ಇಲ್ಲ','ਪਤਾ ਨਹੀਂ','தெரியாது','எனக்கு தெரியாது','తెలియదు','నాకు తెలియదు','അറിയില്ല','എനിക്കറിയില്ല','ଜଣା ନାହିଁ','ମୁଁ ଜାଣିନି'].includes(String(value||'').normalize('NFC').trim().toLowerCase().replace(/[।.!]+$/u,''));}
+module.exports={digits,area,quotedArea,unknownPolicy};

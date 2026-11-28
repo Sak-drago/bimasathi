@@ -1,0 +1,51 @@
+name: bimasathi-selfhost
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: bimasathi
+      POSTGRES_DB: bimasathi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup first}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U bimasathi -d bimasathi"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+  app:
+    build: .
+    env_file: .env.selfhost
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATA_DIR: /app/data
+      DATABASE_URL: postgresql://bimasathi:${POSTGRES_PASSWORD}@db:5432/bimasathi
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3100}:3000"
+    volumes:
+      - evidence:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --protocol http2 --url http://app:3000
+    profiles: [tunnel]
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  database:
+  evidence:

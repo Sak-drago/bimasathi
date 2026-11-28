@@ -1,0 +1,39 @@
+{
+  "hi": {
+    "Original document": "असली दस्तावेज़",
+    "Permission request not found or expired.": "अनुमति का अनुरोध नहीं मिला या उसका समय समाप्त हो गया है।"
+  },
+  "gu": {
+    "Bulbul v4 Flash enabled": "Bulbul v4 Flash ચાલુ છે",
+    "Choose a supported language.": "ઉપલબ્ધ ભાષા પસંદ કરો.",
+    "Choose an active document from this case.": "આ કેસમાંથી સક્રિય દસ્તાવેજ પસંદ કરો.",
+    "Choose an active verified operator.": "સક્રિય અને ચકાસાયેલ સહાયક પસંદ કરો.",
+    "Choose an evidence view.": "પુરાવાનો ફોટો પ્રકાર પસંદ કરો.",
+    "Choose an offered language.": "ઉપલબ્ધ ભાષા પસંદ કરો.",
+    "Readable document text could not be extracted. Please upload a clearer scan, paste the relevant passage, or request human review. The original file remains saved.": "દસ્તાવેજનું વાંચી શકાય તેવું લખાણ મળી શક્યું નહીં. વધુ સ્પષ્ટ સ્કૅન મોકલો, સંબંધિત અંશ લખો અથવા માનવીય સમીક્ષા માગો. મૂળ ફાઇલ સાચવેલી છે.",
+    "Run": "ચાલુ કરો",
+    "SAFE EVIDENCE CAPTURE": "પુરાવા સુરક્ષિત રીતે એકત્ર કરો",
+    "admin": "સંચાલક"
+  },
+  "kn": {
+    "Manage preparation tasks": "ಸಿದ್ಧತಾ ಕಾರ್ಯಗಳನ್ನು ನಿರ್ವಹಿಸಿ",
+    "Stop replies": "ಪ್ರತ್ಯುತ್ತರಗಳನ್ನು ನಿಲ್ಲಿಸಿ"
+  },
+  "mr": {
+    "BimaSathi · Safe photos": "BimaSathi · सुरक्षित फोटो",
+    "Farmer location consent is required before recording contextual location data.": "स्थळाची संबंधित माहिती नोंदवण्यापूर्वी शेतकऱ्याची परवानगी आवश्यक आहे.",
+    "File contents do not match its image type.": "फाइलमधील माहिती तिच्या प्रतिमेच्या प्रकाराशी जुळत नाही.",
+    "Helper": "सहाय्यक",
+    "Identical to an earlier upload in this case. Original history is preserved.": "ही फाइल या प्रकरणात आधी पाठवलेल्या फाइलसारखीच आहे. मूळ इतिहास जतन केला आहे.",
+    "Identity proof keeps its restricted classification. Upload a separate non-sensitive source instead.": "ओळखपत्राची मर्यादित प्रवेशाची वर्गवारी कायम राहते. त्याऐवजी संवेदनशील माहिती नसलेला स्वतंत्र दस्तऐवज पाठवा.",
+    "Instruction / Command": "सूचना / आदेश"
+  },
+  "pa": {
+    "excluded after rechecking consent and delivery rules.": "ਸਹਿਮਤੀ ਅਤੇ ਸੁਨੇਹਾ ਭੇਜਣ ਦੇ ਨਿਯਮ ਦੁਬਾਰਾ ਜਾਂਚਣ ਤੋਂ ਬਾਅਦ ਬਾਹਰ ਰੱਖਿਆ ਗਿਆ।",
+    "helper": "ਸਹਾਇਕ",
+    "independent cases": "ਵੱਖਰੇ ਕੇਸ"
+  },
+  "ml": {
+    "Upload and review evidence": "തെളിവുകൾ അപ്‌ലോഡ് ചെയ്ത് പരിശോധിക്കുക"
+  }
+}

@@ -1,0 +1,59 @@
+# BimaSathi — WhatsApp and assisted-service workspace
+
+The active runtime is a self-hosted Node.js application, PostgreSQL database and private evidence storage deployed with Docker. WhatsApp and the website share cases, reviewed fields, documents, tasks, consent and audit history. No AWS runtime or managed database is used. Speech uses Sarvam Saaras v4 and Bulbul v4 Flash; AI assistance uses Sarvam-105B with source-linked, unconfirmed suggestions. Document text extraction/OCR runs locally.
+
+Open **http://localhost:3100/** for the home page and **http://localhost:3100/operator.html** for the operator workspace. Sign in as project administrator with a blank email and the existing `OPERATOR_PASSWORD` from ignored `.env.selfhost`. All staff need case-specific farmer approval; see the access steps below.
+
+```powershell
+npm.cmd install
+npm.cmd run setup
+npm.cmd run docker:up
+```
+
+Open http://localhost:3100. Read `OPERATOR_PASSWORD` in the ignored `.env.selfhost` file locally to sign in. Do not paste that file into chat or commit it. Setup preserves any existing `.env.selfhost` and does not reset the database.
+
+See [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) for the exact Meta steps. Your personal WhatsApp number does not need to be changed. Obtain a separate number for the bot. The existing application token can be reused if it has access to the new number/account.
+
+## What works now
+
+- WhatsApp introduction, saved language choice, native menus and guided intake across the 11 selected speech languages, with corrections, undo and separate cases.
+- Evidence uploads with crop-photo, identity-proof, crop-proof, land-record, policy and receipt categories; restricted identity access, scoped camera tasks, quality/duplicate flags and original-file history.
+- Human document reading, missing-item concierge, source mismatches, sourced deadline rules, tasks and consented follow-ups.
+- Versioned claim/grievance/request/handover PDFs; farmer approval; separate sourced submission, acknowledgement, survey and payment records.
+- Helper and staff permissions with farmer-only approval, expiry and revocation; named staff roles, audit integrity, scoped analytics and incident counts.
+- Translated operator and farmer websites with an introductory language selector, remembered preferences, microphone capture, read-aloud, field dictation, spoken navigation, review confirmation and AI-assisted source reading.
+
+See [FEATURE_COVERAGE.md](FEATURE_COVERAGE.md) for all W01–W28 and O01–O21 mappings, boundaries, WhatsApp commands and access instructions. AI results remain reviewable candidates; live institutional integrations and field-validated dialect accuracy are not asserted.
+
+## Speech and AI setup
+
+See [VOICE_AI_SETUP.md](VOICE_AI_SETUP.md) for Sarvam account and Sarvam-105B setup, private configuration, activation, testing, WhatsApp commands, website voice controls, pricing and current limits. The old Wispr source is retained as reference; the active runtime uses the user-approved Sarvam stack.
+
+## Case access
+
+Send `BIMASATHI`, then `MENU` to **+91 8882726993**. To approve the local operator workspace, send `HUMAN`, select `REQUEST OPERATOR local-administrator`, review the scope and send `APPROVE PERMISSION` followed by the returned ID. `PERMISSIONS` lists or revokes access. Admin accounts do not bypass case consent.
+
+Send `PORTAL` for a private farmer website link or `CAPTURE` for a camera task. Private links expire and should not be forwarded. Generated PDFs and saved drafts are separate from official submission.
+
+## Verification
+
+```powershell
+npm.cmd test
+node scripts/docker-selfhost.js exec -T -e RUN_DB_TESTS=1 -e RUN_AUDIO_TESTS=1 app npm test
+```
+
+The integration suite uses a unique disposable PostgreSQL schema and removes only that schema. It never sends WhatsApp messages. The production database and evidence use persistent named volumes. `docker:down` retains them; do not use `down -v` unless you intend to erase application data.
+
+## Old source
+
+The pre-existing `src/lambdas`, `src/shared`, `template.yaml`, SAM scripts, Amplify files and the earlier React dashboard are retained as historical reference, including the user's uncommitted changes. They are not imported by `server/`, included in the Docker image, or used by the active npm commands. The new service uses its own database; it does not access or migrate historical cloud data. The active website is implemented in `server/public`; the earlier dashboard remains excluded.
+
+Use a stable HTTPS domain and keep Docker running on your own machine or a non-AWS server for judging. The optional quick tunnel is temporary; its hostname can change when restarted.
+
+## Dedicated number selected
+
+The user selected **+91 8882726993** and confirmed it is unused on WhatsApp. Its value is saved in private configuration; the personal number remains protected. The new app token and App Secret are now connected. Meta reports the number CONNECTED and VERIFIED. App/account subscriptions are configured, live replies are enabled, and a real WhatsApp message received a delivered reply confirmed by the user.
+
+Once the real Phone Number ID and Messaging/WABA ID are saved locally, run `npm.cmd run whatsapp:finish-setup` **from the host repository**. It verifies the exact number/account, refuses personal/coexistence/unverified numbers, generates and privately saves a two-step PIN only when registration is needed, registers the verified number, subscribes the account with readback, and enables replies/reloads Docker only after Meta confirms the number is connected. Meta's publishing and billing requirements remain applicable.
+
+If the temporary tunnel expires, run `npm.cmd run whatsapp:refresh-webhook` **on the host**. It replaces only the tunnel, checks the public verification challenge, and updates/readbacks the app callback. It uses HTTP/2 to avoid the observed unreliable QUIC connection.

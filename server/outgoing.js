@@ -1,0 +1,77 @@
+'use strict';
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { graph, uploadAudio } = require('./meta');
+const { synthesize } = require('./speech');
+const { localize } = require('./ai');
+const { failure } = require('./provider-http');
+const {payload:interactivePayload}=require('./interactive');
+
+async function deliverOutgoing(pool, config, job, dependencies = {}) {
+    const send = dependencies.graph || graph, speak = dependencies.synthesize || synthesize;
+    const translate = dependencies.localize || localize, upload = dependencies.uploadAudio || uploadAudio;
+    const lang = job.language || 'hi';
+    let text = job.localized_body, translated = Boolean(text);
+    if (!text) {
+        text = job.body;
+        // English and Hindi have existing reviewed UI. Other offered languages
+        // need a translation; an unavailable model never silently changes language.
+        if (!['hi','en'].includes(lang)) {
+            try {
+                text = await translate(config, job.body, lang); translated = true;
+                await pool.query('UPDATE outbox SET localized_body=$2,localized_language=$3 WHERE id=$1', [job.id,text,lang]);
+            } catch (error) {
+                await pool.query('UPDATE outbox SET speech_error=$2 WHERE id=$1', [job.id,error.code || 'TRANSLATION_UNAVAILABLE']);
+                if (job.attempts < 3) throw error;
+                text = `${job.body}\n\nThe selected-language connection is unavailable; this is the original message. / चुनी हुई भाषा का अनुवाद उपलब्ध नहीं है।`;
+            }
+        }
+    }
+    let mediaId = job.media_id, speechError;
+    if (job.speech_requested && (!['hi','en'].includes(lang) ? translated : true) && !mediaId) {
+        try {
+            const relative = `speech/${job.id}.mp3`, file = path.join(config.dataDir, relative);
+            let audio;
+            try { audio = await fs.readFile(file); }
+            catch (error) {
+                if (error.code !== 'ENOENT') throw error;
+                audio = await speak(config, text, lang);
+                await fs.mkdir(path.dirname(file), { recursive: true }); await fs.writeFile(file, audio, { mode: 0o600 });
+                await pool.query('UPDATE outbox SET speech_path=$2 WHERE id=$1',[job.id,relative]);
+            }
+            mediaId = await upload(config, audio);
+            await pool.query('UPDATE outbox SET media_id=$2 WHERE id=$1', [job.id,mediaId]);
+        } catch (error) {
+            speechError = error.code || 'SPEECH_UNAVAILABLE';
+            await pool.query('UPDATE outbox SET speech_error=$2 WHERE id=$1', [job.id,speechError]);
+            if (job.attempts < 3 && !/NOT_CONFIGURED|401|402|403|LANGUAGE/.test(speechError)) throw error;
+        }
+    }
+    let textId = job.text_message_id;
+    const interactive=job.payload?.interactive;
+    const inlineInteraction=Boolean(interactive&&text.length<=1024);
+    if (!textId) {
+        const response = await send(config, `${config.phoneId}/messages`, { method: 'POST', body: {
+            messaging_product: 'whatsapp', to: job.recipient,
+            ...(inlineInteraction?{type:'interactive',interactive:interactivePayload(interactive,text,lang)}:{type:'text',text:{body:text.slice(0,4096)}}),
+        } });
+        textId = response.messages?.[0]?.id; if (!textId) throw failure('META_NO_RECEIPT');
+        await pool.query('UPDATE outbox SET text_message_id=$2 WHERE id=$1', [job.id,textId]);
+    }
+    if(interactive&&!inlineInteraction&&!job.interactive_message_id){
+        const response=await send(config,`${config.phoneId}/messages`,{method:'POST',body:{messaging_product:'whatsapp',to:job.recipient,type:'interactive',interactive:interactivePayload(interactive,'',lang)}});
+        const id=response.messages?.[0]?.id;if(!id)throw failure('META_NO_RECEIPT');
+        await pool.query('UPDATE outbox SET interactive_message_id=$2 WHERE id=$1',[job.id,id]);
+    }
+    let finalId = textId;
+    if (mediaId) {
+        const response = await send(config, `${config.phoneId}/messages`, { method: 'POST', body: {
+            messaging_product: 'whatsapp', to: job.recipient, type: 'audio', audio: { id: mediaId },
+        } });
+        finalId = response.messages?.[0]?.id; if (!finalId) throw failure('META_NO_RECEIPT');
+    }
+    await pool.query("UPDATE outbox SET status='sent',meta_message_id=$2,locked_at=NULL,error_code=NULL,speech_error=$3 WHERE id=$1",[job.id,finalId,speechError || (translated || ['hi','en'].includes(lang) ? null : 'TRANSLATION_UNAVAILABLE')]);
+    // Files exist only while delivery is pending. Meta retains uploaded media under its own policy.
+    await fs.unlink(path.join(config.dataDir, `speech/${job.id}.mp3`)).catch(() => {});
+}
+module.exports = { deliverOutgoing };

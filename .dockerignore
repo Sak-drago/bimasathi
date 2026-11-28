@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!Dockerfile
+!server/
+!server/**
+!scripts/
+!scripts/whatsapp-setup.js
+!scripts/refresh-webhook.js
+!scripts/finish-whatsapp-setup.js
+!scripts/ai-setup.js
+!scripts/setup-selfhost.js
