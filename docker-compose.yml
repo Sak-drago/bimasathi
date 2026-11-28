@@ -1,11 +1,13 @@
-name: bimasathi-selfhost
+# One command: docker compose up --build   then open http://localhost:3000
+# Works with no .env file and no API keys. Keys only switch on extra features.
+name: bimasathi
 services:
   db:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: bimasathi
       POSTGRES_DB: bimasathi
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run npm run setup first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bimasathi-local-demo}
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:
@@ -16,14 +18,16 @@ services:
     restart: unless-stopped
   app:
     build: .
-    env_file: .env.selfhost
+    env_file:
+      - path: .env.selfhost
+        required: false
     environment:
       HOST: 0.0.0.0
       PORT: 3000
       DATA_DIR: /app/data
-      DATABASE_URL: postgresql://bimasathi:${POSTGRES_PASSWORD}@db:5432/bimasathi
+      DATABASE_URL: postgresql://bimasathi:${POSTGRES_PASSWORD:-bimasathi-local-demo}@db:5432/bimasathi
     ports:
-      - "127.0.0.1:${HOST_PORT:-3100}:3000"
+      - "${HOST_PORT:-3000}:3000"
     volumes:
       - evidence:/app/data
     depends_on:
@@ -39,7 +43,7 @@ services:
     security_opt:
       - no-new-privileges:true
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2025.11.1
     command: tunnel --no-autoupdate --protocol http2 --url http://app:3000
     profiles: [tunnel]
     depends_on:

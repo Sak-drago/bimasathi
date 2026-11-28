@@ -3,6 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Demo password used only when OPERATOR_PASSWORD is not set, so judges can start the app with no secrets.
+const DEMO_OPERATOR_PASSWORD = 'bimasathi-demo-operator';
 const envFile = path.resolve(__dirname, '../.env.selfhost');
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
@@ -14,7 +16,8 @@ function configuration(env = process.env) {
         host: env.HOST || '127.0.0.1',
         databaseUrl: env.DATABASE_URL || '',
         publicUrl: (env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
-        operatorPassword: env.OPERATOR_PASSWORD || '',
+        operatorPassword: env.OPERATOR_PASSWORD || DEMO_OPERATOR_PASSWORD,
+        demoMode: !env.OPERATOR_PASSWORD,
         secureCookies: (env.PUBLIC_BASE_URL || '').startsWith('https://'),
         graphVersion: version,
         metaToken: env.META_ACCESS_TOKEN || '',
@@ -41,4 +44,4 @@ function configuration(env = process.env) {
     };
 }
 
-module.exports = { configuration };
+module.exports = { configuration, DEMO_OPERATOR_PASSWORD };

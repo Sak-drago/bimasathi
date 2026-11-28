@@ -26,6 +26,12 @@ function createApp(pool, config) {
         try { await pool.query('SELECT 1'); res.json({ ok: true, service: 'bimasathi-selfhost' }); }
         catch { res.status(503).json({ ok: false }); }
     });
+    // Tells the pages which features have keys, so they can show "key not set" instead of failing.
+    app.get('/api/demo-info', (req, res) => res.json({
+        demoMode: config.demoMode,
+        demoPassword: config.demoMode ? config.operatorPassword : undefined,
+        keys: { sarvam: Boolean(config.sarvamKey), whatsapp: Boolean(config.metaToken && config.phoneId) },
+    }));
     app.get('/webhook/whatsapp', (req, res) => {
         if (config.verifyToken && req.query['hub.mode'] === 'subscribe'
             && req.query['hub.verify_token'] === config.verifyToken && typeof req.query['hub.challenge'] === 'string') {
@@ -85,7 +91,8 @@ function createApp(pool, config) {
 
 async function main() {
     const config = configuration();
-    if (!config.databaseUrl || config.operatorPassword.length < 20) throw new Error('Run npm run setup first; database and setup password are required.');
+    if (!config.databaseUrl) throw new Error('DATABASE_URL is not set. Use docker compose up, which starts the database for you.');
+    if (config.demoMode) console.log('Demo mode: OPERATOR_PASSWORD not set, using the demo operator password shown on the login page.');
     const pool = createDatabase(config.databaseUrl);
     await migrate(pool);
     await fs.mkdir(config.dataDir, { recursive: true });
