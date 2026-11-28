@@ -25,7 +25,7 @@
       const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
       const v = voices.find(x => x.lang.toLowerCase().startsWith(code().slice(0, 2)));
       tip.textContent = text; tip.hidden = false;
-      if (!v) return resolve();
+      if (!v) return (window.BimaVoice ? window.BimaVoice.speak(text, lang()) : Promise.resolve()).then(() => resolve());
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 0.92;
       u.onend = u.onerror = resolve; speechSynthesis.speak(u);

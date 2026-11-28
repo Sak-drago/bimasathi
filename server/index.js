@@ -11,6 +11,7 @@ const { startWorker } = require('./worker');
 const { installSessions } = require('./sessions');
 const { installPublicWorkspace, installWorkspaceApi, requireRole } = require('./workspace-api');
 const { installIntelligenceApi, installWelcomeVoice } = require('./intelligence-api');
+const { installFarmerVoice } = require('./farmer-voice');
 
 function createApp(pool, config) {
     const app = express();
@@ -27,11 +28,15 @@ function createApp(pool, config) {
         catch { res.status(503).json({ ok: false }); }
     });
     // Tells the pages which features have keys, so they can show "key not set" instead of failing.
+    const farmerVoice = installFarmerVoice(app, config);
     app.get('/api/demo-info', (req, res) => res.json({
         demoMode: config.demoMode,
         demoPassword: config.demoMode ? config.operatorPassword : undefined,
         keys: { sarvam: Boolean(config.sarvamKey), whatsapp: Boolean(config.metaToken && config.phoneId) },
+        serverVoice: farmerVoice.available(),
     }));
+    // The old stand-alone camera page now lives inside the chat.
+    app.get('/camera.html', (req, res) => res.redirect(301, '/chat.html#rejected'));
     app.get('/webhook/whatsapp', (req, res) => {
         if (config.verifyToken && req.query['hub.mode'] === 'subscribe'
             && req.query['hub.verify_token'] === config.verifyToken && typeof req.query['hub.challenge'] === 'string') {

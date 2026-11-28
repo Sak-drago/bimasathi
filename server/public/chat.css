@@ -107,3 +107,5 @@ button { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { .log { scroll-behavior: auto; } .mic.listening { animation: none; } }
 @media (prefers-contrast: more) { .msg { border: 1px solid #000; } .chip { border-color: #000; color: #000; } }
+img.avatar { background: none; padding: 0; }
+img.start-logo { width: 96px; height: 96px; border-radius: 50%; background: none; box-shadow: 0 8px 24px rgba(0,0,0,.25); }

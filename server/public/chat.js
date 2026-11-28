@@ -49,12 +49,19 @@
   if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
   const pickVoice = () => { const c = code().toLowerCase(); return voices.find(v => v.lang.toLowerCase().replace('_', '-') === c) || voices.find(v => v.lang.toLowerCase().startsWith(c.slice(0, 2))); };
   let speaking = false;
+  const hush = () => { window.speechSynthesis?.cancel(); window.BimaVoice?.stop(); };
   function say(text, { interrupt = true } = {}) {
     return new Promise(resolve => {
       const voice = window.speechSynthesis && pickVoice();
       if (!voice) {
-        if (!noVoiceShown) { $('voice-note').textContent = t('noVoice'); $('voice-note').hidden = false; noVoiceShown = true; }
-        return resolve();
+        // No voice on this phone for the language: try Sarvam through our server, else show text only.
+        speaking = true; setStatus();
+        return (window.BimaVoice ? window.BimaVoice.speak(text, lang) : Promise.resolve(false)).then(played => {
+          speaking = false; setStatus();
+          if (played) $('voice-note').hidden = true;
+          else if (!noVoiceShown) { $('voice-note').textContent = t('noVoice'); $('voice-note').hidden = false; noVoiceShown = true; }
+          resolve();
+        });
       }
       $('voice-note').hidden = true;
       if (interrupt) speechSynthesis.cancel();
@@ -81,7 +88,7 @@
   function listen() {
     if (!Recognition) { $('text').focus(); return; }
     if (listening) { rec?.stop(); return; }
-    speechSynthesis?.cancel();
+    hush();
     rec = new Recognition(); rec.lang = code(); rec.interimResults = true; rec.maxAlternatives = 1;
     let final = null, conf = 0;
     rec.onresult = e => {
@@ -148,7 +155,7 @@
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
       if (c.icon) { const i = document.createElement('span'); i.className = 'pic'; i.textContent = c.icon; i.setAttribute('aria-hidden', 'true'); b.append(i); }
       b.append(document.createTextNode(c.label));
-      b.addEventListener('click', () => { stopListening(); speechSynthesis?.cancel(); box.replaceChildren(); me(c.label); c.run(); });
+      b.addEventListener('click', () => { stopListening(); hush(); box.replaceChildren(); me(c.label); c.run(); });
       box.append(b);
     }
   }
@@ -393,7 +400,7 @@
     if (spoken && spoken !== lang && !(spoken === 'hi' && lang === 'mr')) setLang(spoken, { quiet: true });
     // Short commands work anywhere.
     const words = U.tokens(text).length, cmd = words <= 3 ? U.intent(text, lex) : null;
-    if (cmd === 'stop') { speechSynthesis?.cancel(); stopListening(); return; }
+    if (cmd === 'stop') { hush(); stopListening(); return; }
     if (cmd === 'repeat') { bot(lastBotText); return turn(lastBotText); }
     if (cmd === 'help') return help();
 
@@ -489,7 +496,7 @@
   $('composer').addEventListener('submit', e => { e.preventDefault(); const v = $('text').value; $('text').value = ''; stopListening(); input(v, { typed: true }); });
   $('lang').addEventListener('click', openLangSheet);
   $('start-lang').addEventListener('click', openLangSheet);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { speechSynthesis?.cancel(); stopListening(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { hush(); stopListening(); } });
 
   let started = false;
   async function start() {
