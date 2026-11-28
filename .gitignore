@@ -37,3 +37,4 @@ BimaSathi-Ready-to-Run.zip
 # Internal docs
 *.docx
 node_modules/
+.gstack/

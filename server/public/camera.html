@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f5c3f">
+<title>BimaSathi · Photo help</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/camera.css">
+<script src="/camera-lang.js" defer></script>
+<script src="/camera.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <button id="back" class="bar-btn" type="button" aria-label="Back" hidden>←</button>
+  <a class="bar-brand" href="/"><span class="mark" aria-hidden="true">बी</span>BimaSathi</a>
+  <button id="lang-btn" class="bar-btn lang" type="button" aria-label="Language">अ/A</button>
+</header>
+
+<main id="screen">
+  <!-- 1. Language -->
+  <section id="s-lang" class="screen" hidden>
+    <h1 data-t="chooseLang"></h1>
+    <div id="lang-grid" class="lang-grid"></div>
+  </section>
+
+  <!-- 2. Claims list -->
+  <section id="s-claims" class="screen" hidden>
+    <h1 data-t="claimsTitle"></h1>
+    <div id="claim-list" class="claim-list"></div>
+  </section>
+
+  <!-- 3. Why rejected -->
+  <section id="s-reason" class="screen" hidden>
+    <p class="crop-line" id="reason-crop"></p>
+    <div class="reason-card">
+      <span class="tag bad" data-t="rejected"></span>
+      <h2 data-t="reasonLabel"></h2>
+      <p id="reason-text" class="reason-text"></p>
+      <button id="reason-hear" class="soft-btn" type="button">🔊 <span data-t="hear"></span></button>
+    </div>
+    <div id="reason-shots">
+      <h3 data-t="needShots"></h3>
+      <ol id="shot-list" class="shot-list"></ol>
+    </div>
+    <button id="reason-go" class="big-btn" type="button"></button>
+  </section>
+
+  <!-- 4. Camera -->
+  <section id="s-camera" class="screen camera-screen" hidden>
+    <div class="viewfinder">
+      <video id="video" autoplay playsinline muted></video>
+      <img id="frozen" alt="" hidden>
+      <div class="frame" aria-hidden="true"><div class="horizon" id="horizon"></div></div>
+      <div class="shot-head">
+        <div id="shot-dots" class="shot-dots"></div>
+        <strong id="shot-name"></strong>
+        <p id="shot-tip"></p>
+      </div>
+      <p id="guide" class="guide" role="status" aria-live="polite"></p>
+    </div>
+    <ul class="checks" aria-label="Photo checks">
+      <li id="ck-light"><span data-t="c_light"></span></li>
+      <li id="ck-sharp"><span data-t="c_sharp"></span></li>
+      <li id="ck-steady"><span data-t="c_steady"></span></li>
+      <li id="ck-level"><span data-t="c_level"></span></li>
+    </ul>
+    <div class="cam-actions">
+      <button id="torch" class="soft-btn" type="button" hidden>🔦 <span data-t="torch"></span></button>
+      <button id="shutter" class="shutter" type="button"><span class="sr" data-t="capture"></span></button>
+      <button id="retake" class="soft-btn" type="button" hidden>↺ <span data-t="retake"></span></button>
+    </div>
+    <div id="cam-fallback" class="fallback" hidden>
+      <p id="cam-error"></p>
+    </div>
+    <label class="file-pick"><span data-t="pickFile"></span><input id="file" type="file" accept="image/*" capture="environment"></label>
+    <canvas id="work" hidden></canvas>
+  </section>
+
+  <!-- 5. Review photos -->
+  <section id="s-review" class="screen" hidden>
+    <h2 data-t="allDone"></h2>
+    <div id="photo-grid" class="photo-grid"></div>
+    <button id="resubmit" class="big-btn" type="button" data-t="resubmit"></button>
+  </section>
+
+  <!-- 6. Late reporting appeal -->
+  <section id="s-late" class="screen" hidden>
+    <p class="crop-line" id="late-crop"></p>
+    <p class="prompt" data-t="lateIntro"></p>
+    <button id="mic" class="mic" type="button"><span class="mic-icon" aria-hidden="true">🎤</span><span id="mic-label" data-t="speak"></span></button>
+    <p id="heard" class="heard" aria-live="polite"></p>
+    <textarea id="late-text" rows="3" hidden></textarea>
+    <div id="appeal" class="appeal" hidden>
+      <h2 data-t="appealTitle"></h2>
+      <p id="appeal-body"></p>
+      <p class="prompt" data-t="sendAsk"></p>
+      <div class="row">
+        <button id="appeal-send" class="big-btn" type="button" data-t="yesSend"></button>
+        <button id="appeal-change" class="soft-btn" type="button" data-t="change"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. Done -->
+  <section id="s-done" class="screen" hidden>
+    <div class="done-tick" aria-hidden="true">✓</div>
+    <h1 id="done-title"></h1>
+    <p class="ref" id="done-ref"></p>
+    <p id="done-note" class="note"></p>
+    <button id="done-home" class="big-btn" type="button" data-t="claimsTitle"></button>
+  </section>
+</main>
+
+<p id="voice-note" class="voice-note" hidden></p>
+<footer class="demo" data-t="demoNote"></footer>
+</body>
+</html>

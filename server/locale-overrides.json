@@ -1,7 +1,8 @@
 {
   "hi": {
     "Original document": "असली दस्तावेज़",
-    "Permission request not found or expired.": "अनुमति का अनुरोध नहीं मिला या उसका समय समाप्त हो गया है।"
+    "Permission request not found or expired.": "अनुमति का अनुरोध नहीं मिला या उसका समय समाप्त हो गया है।",
+    "Fix a rejected claim": "नामंज़ूर क्लेम ठीक करें"
   },
   "gu": {
     "Bulbul v4 Flash enabled": "Bulbul v4 Flash ચાલુ છે",
@@ -13,11 +14,13 @@
     "Readable document text could not be extracted. Please upload a clearer scan, paste the relevant passage, or request human review. The original file remains saved.": "દસ્તાવેજનું વાંચી શકાય તેવું લખાણ મળી શક્યું નહીં. વધુ સ્પષ્ટ સ્કૅન મોકલો, સંબંધિત અંશ લખો અથવા માનવીય સમીક્ષા માગો. મૂળ ફાઇલ સાચવેલી છે.",
     "Run": "ચાલુ કરો",
     "SAFE EVIDENCE CAPTURE": "પુરાવા સુરક્ષિત રીતે એકત્ર કરો",
-    "admin": "સંચાલક"
+    "admin": "સંચાલક",
+    "Fix a rejected claim": "નામંજૂર ક્લેમ સુધારો"
   },
   "kn": {
     "Manage preparation tasks": "ಸಿದ್ಧತಾ ಕಾರ್ಯಗಳನ್ನು ನಿರ್ವಹಿಸಿ",
-    "Stop replies": "ಪ್ರತ್ಯುತ್ತರಗಳನ್ನು ನಿಲ್ಲಿಸಿ"
+    "Stop replies": "ಪ್ರತ್ಯುತ್ತರಗಳನ್ನು ನಿಲ್ಲಿಸಿ",
+    "Fix a rejected claim": "ತಿರಸ್ಕೃತ ಕ್ಲೇಮ್ ಸರಿಪಡಿಸಿ"
   },
   "mr": {
     "BimaSathi · Safe photos": "BimaSathi · सुरक्षित फोटो",
@@ -26,14 +29,29 @@
     "Helper": "सहाय्यक",
     "Identical to an earlier upload in this case. Original history is preserved.": "ही फाइल या प्रकरणात आधी पाठवलेल्या फाइलसारखीच आहे. मूळ इतिहास जतन केला आहे.",
     "Identity proof keeps its restricted classification. Upload a separate non-sensitive source instead.": "ओळखपत्राची मर्यादित प्रवेशाची वर्गवारी कायम राहते. त्याऐवजी संवेदनशील माहिती नसलेला स्वतंत्र दस्तऐवज पाठवा.",
-    "Instruction / Command": "सूचना / आदेश"
+    "Instruction / Command": "सूचना / आदेश",
+    "Fix a rejected claim": "नामंजूर क्लेम दुरुस्त करा"
   },
   "pa": {
     "excluded after rechecking consent and delivery rules.": "ਸਹਿਮਤੀ ਅਤੇ ਸੁਨੇਹਾ ਭੇਜਣ ਦੇ ਨਿਯਮ ਦੁਬਾਰਾ ਜਾਂਚਣ ਤੋਂ ਬਾਅਦ ਬਾਹਰ ਰੱਖਿਆ ਗਿਆ।",
     "helper": "ਸਹਾਇਕ",
-    "independent cases": "ਵੱਖਰੇ ਕੇਸ"
+    "independent cases": "ਵੱਖਰੇ ਕੇਸ",
+    "Fix a rejected claim": "ਨਾਮਨਜ਼ੂਰ ਕਲੇਮ ਠੀਕ ਕਰੋ"
   },
   "ml": {
-    "Upload and review evidence": "തെളിവുകൾ അപ്‌ലോഡ് ചെയ്ത് പരിശോധിക്കുക"
+    "Upload and review evidence": "തെളിവുകൾ അപ്‌ലോഡ് ചെയ്ത് പരിശോധിക്കുക",
+    "Fix a rejected claim": "നിരസിച്ച ക്ലെയിം ശരിയാക്കുക"
+  },
+  "bn": {
+    "Fix a rejected claim": "বাতিল ক্লেম ঠিক করুন"
+  },
+  "ta": {
+    "Fix a rejected claim": "நிராகரிக்கப்பட்ட கோரிக்கையைச் சரிசெய்யுங்கள்"
+  },
+  "te": {
+    "Fix a rejected claim": "తిరస్కరించిన క్లెయిమ్ సరిచేయండి"
+  },
+  "od": {
+    "Fix a rejected claim": "ନାମଞ୍ଜୁର କ୍ଲେମ ଠିକ କରନ୍ତୁ"
   }
 }
