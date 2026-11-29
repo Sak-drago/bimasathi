@@ -21,13 +21,16 @@
     if (!(await available()) || run !== generation) return false;
     const state = { abort:new AbortController() }; playback = state;
     try {
-      for (const part of chunks(text)) {
-        if (run !== generation) return true;
-        const r = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json','X-Bimasathi-Actor':document.body.dataset.mode || ''},
-          body:JSON.stringify({ text:part, language:lang, translate }), signal:state.abort.signal });
-        if (!r.ok) return false;
-        const blob = await r.blob(); if (run !== generation) return true;
-        const url = URL.createObjectURL(blob);
+      // Gapless: while one piece plays, the next one is already downloading.
+      const parts = chunks(text);
+      const load = part => fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json','X-Bimasathi-Actor':document.body.dataset.mode || ''},
+        body:JSON.stringify({ text:part, language:lang, translate }), signal:state.abort.signal }).then(r => r.ok ? r.blob() : null).catch(() => null);
+      let next = parts.length ? load(parts[0]) : null;
+      for (let i = 0; i < parts.length; i++) {
+        const blob = await next; if (run !== generation) return true;
+        if (!blob) return false;
+        next = i + 1 < parts.length ? load(parts[i + 1]) : null;
+        const part = parts[i], url = URL.createObjectURL(blob);
         try {
           const ok = await new Promise(resolve => {
             let done = false,timer; const finish = ok => { if (!done) { done = true;clearTimeout(timer); state.finish = null; resolve(ok); } };

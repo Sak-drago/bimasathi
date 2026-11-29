@@ -95,15 +95,30 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   await page.waitForTimeout(300);assert.equal(state.spoken.length,before,'A pop-up must not be read aloud unasked.');
   await page.evaluate(()=>document.getElementById('qa-dialog').close());
   await page.locator('#voice-toggle').click();await page.locator('#voice-autoread').check();await page.locator('#voice-toggle').click();
-  await page.evaluate(()=>document.getElementById('qa-dialog').showModal());await page.waitForTimeout(300);
+  await page.evaluate(()=>document.getElementById('qa-dialog').showModal());await page.waitForTimeout(700);
   assert.equal(state.spoken.length,before+1);const read=state.spoken.at(-1);
   assert.ok(!read.includes('×')&&!read.includes('newCase')&&/Farmer name\.\s*Separate case/.test(read),'Opted-in read is clean: '+read);
   await page.evaluate(()=>document.getElementById('qa-dialog').close());
+  // Smooth: pop-ups opened in quick succession give one voice, for the newest pop-up only. Nothing queues.
+  before=state.spoken.length;await page.evaluate(()=>{const b=document.createElement('dialog');b.id='qa-second';b.innerHTML='<h2>Second pop-up</h2>';document.body.append(b);
+    const a=document.getElementById('qa-dialog');a.showModal();setTimeout(()=>{a.close();b.showModal();},80);});
+  await page.waitForTimeout(900);assert.deepEqual(state.spoken.slice(before),['Second pop-up'],'Only the newest pop-up is read, once.');
+  await page.evaluate(()=>document.getElementById('qa-second').close());
+  // A typed value is read in place, once ("Farmer name: Ramesh"), not again in a list at the end.
+  before=state.spoken.length;await page.evaluate(()=>{const d=document.getElementById('qa-dialog');d.querySelector('[name=name]').value='Ramesh';d.showModal();});
+  await page.waitForTimeout(700);const withValue=state.spoken.slice(before).join(' ');
+  assert.match(withValue,/Farmer name: Ramesh/);assert.equal(withValue.split('Farmer name').length-1,1,'Label read once: '+withValue);
+  await page.evaluate(()=>document.getElementById('qa-dialog').close());
+  await page.locator('#voice-toggle').click();await page.locator('#voice-autoread').uncheck();await page.locator('#voice-toggle').click();
+  // Long text plays in order while the next piece downloads ahead.
+  before=state.spoken.length;const long=Array.from({length:4},(_,i)=>`Sentence ${i+1} `+'word '.repeat(70).trim()+'.').join(' ');
+  await page.evaluate(text=>window.BimaSathiVoice.speak(text),long);
+  assert.ok(state.spoken.length-before>=2,'Long text is split into pieces.');assert.equal(state.spoken.slice(before).join(' '),long);
   // A language the person picked survives the sign-in signal that carries the server's language.
   await page.evaluate(()=>window.BimaSathiI18n.setLanguage('ta'));await page.evaluate(()=>window.dispatchEvent(new CustomEvent('bimasathi:ready',{detail:{language:'hi'}})));
   await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>localStorage.getItem('bimasathi-language')),'ta');assert.equal(await page.locator('html').getAttribute('lang'),'ta');
   assert.deepEqual(errors,[]);console.log('PASS browser: private navigation, ambiguous-control choice, sensitive read-aloud filtering and cancellation during translation');
-  console.log('PASS browser: folded voice helper, no unprompted pop-up speech, clean opt-in reading, picked language kept');
+  console.log('PASS browser: folded voice helper, no unprompted pop-up speech, clean opt-in reading, one voice for rapid pop-ups, in-place values, ordered gapless pieces, picked language kept');
   await context.close();
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

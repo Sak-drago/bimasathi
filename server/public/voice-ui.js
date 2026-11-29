@@ -7,11 +7,11 @@
     let speechGeneration=0,choices=[];
     const bar=document.createElement('section');bar.className='voice-dock';bar.hidden=true;bar.setAttribute('aria-label','Voice assistance / आवाज़ से सहायता');
     const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
-    bar.innerHTML='<div class="voice-head"><button type="button" id="voice-toggle" class="voice-toggle" aria-expanded="false" aria-controls="voice-panel"><span aria-hidden="true">🎤</span> <span>आवाज़ / Voice</span></button><button type="button" id="voice-quick-stop" class="voice-quick-stop" hidden>■ <span>रोकें / Stop</span></button></div><div id="voice-panel" class="voice-panel" hidden><div class="voice-tools"><button type="button" id="voice-record" class="primary">बोलें / Speak</button><button type="button" id="voice-read">सुनें / Read page</button><button type="button" id="voice-stop">आवाज़ रोकें / Stop audio</button><label class="voice-language-label">भाषा / Language<select id="voice-language" aria-label="Spoken language"></select></label><label class="voice-auto"><input type="checkbox" id="voice-autoread"> पॉप-अप पढ़कर सुनाएँ / Read pop-ups aloud</label></div><p id="voice-status" role="status" aria-live="polite">आवाज़ क्लाउड सेवा से समझी जाती है। / Voice uses an online service.</p><p id="voice-transcript" hidden></p></div>';
+    bar.innerHTML='<div class="voice-head"><button type="button" id="voice-toggle" class="voice-toggle" aria-expanded="false" aria-controls="voice-panel"><span aria-hidden="true">🎤</span> <span>आवाज़ / Voice</span><span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i></span></button><button type="button" id="voice-quick-stop" class="voice-quick-stop" hidden>■ <span>रोकें / Stop</span></button></div><div id="voice-panel" class="voice-panel" hidden><div class="voice-tools"><button type="button" id="voice-record" class="primary">बोलें / Speak</button><button type="button" id="voice-read">सुनें / Read page</button><button type="button" id="voice-stop">आवाज़ रोकें / Stop audio</button><label class="voice-language-label">भाषा / Language<select id="voice-language" aria-label="Spoken language"></select></label><label class="voice-auto"><input type="checkbox" id="voice-autoread"> पॉप-अप पढ़कर सुनाएँ / Read pop-ups aloud</label></div><p id="voice-status" role="status" aria-live="polite">आवाज़ क्लाउड सेवा से समझी जाती है। / Voice uses an online service.</p><p id="voice-transcript" hidden></p></div>';
     document.body.append(bar);
     const el=id=>bar.querySelector('#'+id),status=text=>{el('voice-status').textContent=text;};
     function setOpen(open,{remember=true}={}){el('voice-panel').hidden=!open;el('voice-toggle').setAttribute('aria-expanded',String(open));bar.classList.toggle('open',open);if(remember)store.set('bimasathi-voice-open',open?'1':'0');}
-    function setBusy(value){busy=value;el('voice-quick-stop').hidden=!value||!el('voice-panel').hidden;}
+    function setBusy(value){busy=value;bar.classList.toggle('speaking',value);el('voice-quick-stop').hidden=!value||!el('voice-panel').hidden;}
     setOpen(store.get('bimasathi-voice-open')==='1',{remember:false});el('voice-autoread').checked=store.get('bimasathi-voice-autoread')==='1';
     el('voice-toggle').addEventListener('click',()=>{setOpen(el('voice-panel').hidden);setBusy(busy);});
     el('voice-quick-stop').addEventListener('click',()=>stopAudio());
@@ -20,19 +20,29 @@
     function stopAudio(){speechGeneration++;window.BimaVoice?.stop();abort?.abort();if(player){player.pause();player=null;}if(url){URL.revokeObjectURL(url);url=null;}setBusy(false);}
     function visible(node){return node && !node.disabled && !node.closest('[hidden]') && node.getClientRects().length>0;}
     function root(){return document.querySelector('dialog[open]') || document.querySelector('#tab-content') || document.querySelector('#capture-workspace') || document.querySelector('main') || document.body;}
-    function readable(){const original=root(),node=original.cloneNode(true);for(const sensitive of node.querySelectorAll('[data-sensitive],.voice-dock,script,style,[aria-hidden="true"],[hidden],select,option'))sensitive.remove();
+    function fieldValue(n){
+        if(n.type==='checkbox'||n.type==='radio')return n.checked?(window.BimaSathiI18n?.text('Yes')||'Yes'):'';
+        if(n.tagName==='SELECT')return n.value?n.selectedOptions[0]?.textContent?.trim()||'':'';
+        return String(n.value||'').trim();
+    }
+    function readable(){const original=root(),node=original.cloneNode(true);
+        // Speak each typed value right where its label is ("Farmer name: Ramesh"), once. Empty fields just say their label.
+        const selector='input:not([type=password]):not([type=hidden]):not([type=file]),textarea,select';
+        const live=[...original.querySelectorAll(selector)],copies=[...node.querySelectorAll(selector)];
+        copies.forEach((copy,i)=>{const source=live[i],value=source&&visible(source)&&!source.closest('[data-sensitive]')?fieldValue(source):'';
+            const host=copy.closest('label');
+            if(!value){copy.remove();return;}
+            if(host){copy.remove();host.append(`: ${value}`);}else copy.replaceWith(`${source?label(source):''}: ${value}`);});
+        for(const sensitive of node.querySelectorAll('[data-sensitive],.voice-dock,script,style,[aria-hidden="true"],[hidden],select,option'))sensitive.remove();
         // A detached clone has no layout, so innerText glues blocks together ("caseInternational number").
         // Add a pause after each block-level item so speech reads them as separate sentences.
         for(const block of node.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,label,button,a,summary,dt,dd,tr,td,th,div,section,article,legend,small,strong,span.pill'))block.append('\n');
-        let text=(node.textContent || '').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).filter(line=>/[\p{L}\p{N}]/u.test(line)).join('.\n').replace(/([.!?।:])\./gu,'$1');
-        const fields=[...original.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]),textarea,select')].filter(n=>visible(n)&&!n.closest('.voice-dock,[data-sensitive]'));
-        const filled=fields.filter(n=>n.type==='checkbox'?n.checked:n.tagName==='SELECT'?Boolean(n.value):Boolean(n.value?.trim()));
-        if(filled.length)text+='.\n'+filled.map(n=>`${label(n)}: ${n.type==='checkbox'?(n.checked?'Yes':'No'):n.tagName==='SELECT'?n.selectedOptions[0]?.textContent:n.value}`).join('.\n');
+        const text=(node.textContent || '').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).filter(line=>/[\p{L}\p{N}]/u.test(line)).join('.\n').replace(/([.!?।:])\./gu,'$1');
         return text.replace(/\n{3,}/g,'\n\n').trim();}
     function release(){if(timer)clearTimeout(timer);if(stream)for(const track of stream.getTracks())track.stop();stream=null;recording=false;el('voice-record').textContent='बोलें / Speak';}
     async function json(route,body){const response=await fetch(`${base}/${route}`,{method:'POST',headers:{'Content-Type':'application/json','X-Bimasathi-Actor':document.body.dataset.mode || ''},body:JSON.stringify(body)});const data=await response.json().catch(()=>({error:'Request unavailable.'}));if(!response.ok)throw new Error(data.error);return data;}
     async function speak(text=readable(),repeat=false){
-        if(!ready||!text)return;stopAudio();lastText=text;setBusy(true);const version=speechGeneration;abort=new AbortController();status('आवाज़ तैयार हो रही है… / Preparing speech…');
+        if(!ready||!text)return;stopAudio();autoModal=null;lastText=text;setBusy(true);const version=speechGeneration;abort=new AbortController();status('आवाज़ तैयार हो रही है… / Preparing speech…');
         try{for(const part of window.BimaVoice.chunks(text,10000)){
             const translated=window.BimaSathiI18n?await window.BimaSathiI18n.localize(part,base,{signal:abort.signal}):part;
             if(version!==speechGeneration)return;
@@ -130,14 +140,28 @@
         if(base==='/api/voice'&&ready&&event.detail.userSelected)json('language',{language:lang}).catch(error=>status(error.message));});
     window.addEventListener('pagehide',()=>{if(recording)recorder.abort();release();stopAudio();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){if(recording){recorder.abort();}release();stopAudio();}});
-    const observer=new MutationObserver(()=>{const modal=document.querySelector('dialog[open]');
+    let autoModal=null,autoTimer=null;
+    function autoRead(modal){
+        clearTimeout(autoTimer);
+        // Wait for the pop-up's text (and its translation) to settle, then read what is there now.
+        autoTimer=setTimeout(()=>{if(!modal.open||document.querySelector('dialog[open]')!==modal||recording||!el('voice-autoread').checked)return;
+            speak(readable());autoModal=modal;},350);
+    }
+    function stopAutoRead(modal){clearTimeout(autoTimer);if(autoModal&&(!modal||autoModal===modal)){autoModal=null;stopAudio();}}
+    const observer=new MutationObserver(mutations=>{const modal=document.querySelector('dialog[open]');
         // showModal makes the rest of the document inert. Move the voice controls
         // into its top layer so a farmer can still record a spoken confirmation.
         if(modal&&bar.parentElement!==modal)modal.append(bar);
         else if(!modal&&bar.parentElement!==document.body)document.body.append(bar);
-        if(modal&&modal.dataset.voiceRead!=='true'){modal.dataset.voiceRead='true';if(el('voice-autoread').checked)speak(readable());}
-        for(const closed of document.querySelectorAll('dialog:not([open])'))delete closed.dataset.voiceRead;
+        // A closed pop-up goes quiet at once.
+        for(const m of mutations)if(m.target.tagName==='DIALOG'&&!m.target.open){stopAutoRead(m.target);delete m.target.dataset.voiceRead;}
+        if(!modal)clearTimeout(autoTimer);
+        if(modal&&modal.dataset.voiceRead!=='true'){modal.dataset.voiceRead='true';if(el('voice-autoread').checked)autoRead(modal);}
     });observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+    // Typing in a pop-up means the person has taken over; stop reading it to them.
+    document.addEventListener('input',event=>{if(autoModal&&autoModal.contains(event.target)&&!event.target.closest('.voice-dock'))stopAutoRead(autoModal);},true);
+    // Esc silences speech anywhere (a pop-up's own Esc still closes it, which also silences it).
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&busy&&!document.querySelector('dialog[open]'))stopAudio();});
     let initVersion=0;
     async function init(route='/api/voice',preferred){
         const version=++initVersion;const response=await fetch(`${route}/capabilities`);if(version!==initVersion)return;base=route;if(!response.ok)return;const c=await response.json();ready=c.transcription||c.speechOutput;bar.hidden=!ready;languages=c.languages;
