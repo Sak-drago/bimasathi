@@ -8,8 +8,8 @@
   function initial() {
     const saved = safe(() => localStorage.getItem(KEY), null);
     if (L.text[saved]) return saved;
-    for (const l of navigator.languages || []) { const b = l.slice(0, 2) === 'or' ? 'od' : l.slice(0, 2); if (L.text[b]) return b; }
-    return 'hi';
+    const shared = window.BimaLanguage?.value;
+    return L.text[shared] ? shared : 'hi';
   }
   let lang = initial();
   const t = (k, v = {}) => (L.text[lang][k] ?? L.text.en[k] ?? '').replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');

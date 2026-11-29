@@ -6,7 +6,7 @@
   if (!window.BIMA_LANG || !window.BimaUnderstand) return;
   const L = window.BIMA_LANG, U = window.BimaUnderstand, lex = L.lexicon;
   const safe = (fn, fb) => { try { return fn(); } catch { return fb; } };
-  const lang = () => { const l = safe(() => localStorage.getItem('bimasathi-language'), null); return L.text[l] ? l : 'hi'; };
+  const lang = () => { const l = window.BimaLanguage?.value ?? safe(() => localStorage.getItem('bimasathi-language'), null); return L.text[l] ? l : 'hi'; };
   const t = k => L.text[lang()][k] ?? L.text.en[k];
   const code = () => L.speechCodes[lang()];
   const Recognition = window.BimaVoice?.Recognition;
