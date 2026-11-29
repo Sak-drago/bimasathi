@@ -24,4 +24,5 @@ body:has(.voice-dock:not([hidden])){padding-bottom:5rem}body:has(dialog[open]) .
 @media(max-width:640px){.voice-dock{right:.75rem;bottom:.75rem;max-width:calc(100vw - 1.5rem)}.voice-tools{gap:.35rem}.voice-tools button{flex:1;padding:.5rem}.voice-language-label{width:100%;justify-content:space-between}.voice-language-label select{width:60%}}
 
 .site-language{display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem;background:#eff5ed;border-bottom:1px solid #ccdccc;font-size:.9rem;position:relative;z-index:15}.site-language select{width:auto;min-width:9rem}.site-language span{color:#155b43}body>.site-language{order:-1}body{display:flex;flex-direction:column;min-height:100vh}dialog[open] .voice-dock{position:sticky;bottom:0;margin:1rem 0 0 auto;width:max-content} @media(max-width:640px){.site-language{flex-wrap:wrap}.site-language select{flex:1;min-width:0}}
-img.brand-icon{background:none;border-radius:50%;padding:0}
+img.brand-icon{background:none;border-radius:50%;padding:0}/* Touch screens: every control at least 44px so it can be tapped reliably (WCAG 2.5.5). */
+@media (pointer: coarse) { button, .button, [role=button], .skip:focus { min-height: 44px; } #logout, #menu-toggle, .icon-button { min-width: 44px; } }
