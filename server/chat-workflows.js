@@ -31,21 +31,24 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     const globalCommand=['BIMASATHI','LOSS','MENU','MENU 2','MENU 3','LANGUAGES','LANGUAGES 2','FORM','PROOFS','DOCUMENTS','REVIEW','HELP','STATUS','CAPTURE','PORTAL','EVIDENCE','PACK','APPEAL','POLICY','TASKS','PREFERENCES','SURVEY','PAYMENT','HUMAN','PERMISSIONS','SIMPLER','CASES','NEW','UNDO','REPEAT','CONFIRM','STOP','ENGLISH','HINDI','CHECKLIST','DEADLINE'].includes(upper)
         || /^(?:NOTE|WITHDRAW|REQUEST|DONE|SNOOZE|REMINDERS|WEATHER|COMMUNITY|RETAIN|DISCREET|LOCATION|QUIET|APPROVE|DENY|REVOKE|CLOSE|REOPEN|FEEDBACK|SEASON|PARCEL|STATE|DISTRICT|SCHEME|PERIL|STAGE|SOWING|POLICY|SURVEY NOTE|PAYMENT ISSUE)\s/iu.test(t);
     const say=(english,hindi)=>en?english:hindi;
-    const result=reply=>({handled:true,reply});
+    const result=(reply,interactive)=>({handled:true,reply,interactive});
     const state=claim.chat_state || {};
     const clear=()=>client.query("UPDATE cases SET chat_state='{}' WHERE id=$1",[claim.id]);
     const apply=(action,payload)=>ws.apply(client,actor,claim,action,payload);
     const edit=t.match(/^EDIT\s+(crop|village|date|area|policy)$/iu);
     if(edit){const step=edit[1].toLowerCase();await client.query('UPDATE cases SET step=$2,chat_state=$3 WHERE id=$1',[claim.id,step,{...state,flow:'intake',editField:step}]);return result(say(`Please give the corrected ${step}. Your previous value is kept until a valid replacement is saved.`,`सही ${step} बताइए। नया सही मान मिलने तक पिछली जानकारी सुरक्षित है।`));}
     if(upper==='EDIT')return result(say('Choose the field to correct below, or say EDIT followed by CROP, VILLAGE, DATE, AREA or POLICY.','नीचे सुधारने की जानकारी चुनें या EDIT और CROP, VILLAGE, DATE, AREA या POLICY कहें।'));
-    if(upper==='FORM'){
+    if(upper==='FORM'||upper==='QUICK REPORT'){
         const fields=claim.fields;const missing=[['story','story'],['crop','crop'],['village','village'],['lossDate','date'],['area','area']].find(([key])=>!fields[key]);
         const step=missing?missing[1]:Object.hasOwn(fields,'policy')?'review':'policy';
         await client.query('UPDATE cases SET step=$2,chat_state=$3 WHERE id=$1',[claim.id,step,{...state,flow:'intake'}]);
         const questions={story:say('Describe your crop loss in your own words.','अपनी फसल के नुकसान के बारे में बताइए।'),crop:say('Which crop was damaged?','कौन सी फसल खराब हुई?'),village:say('What is your village and district?','गाँव और जिले का नाम बताइए।'),date:say('What was the exact loss date? Use YYYY-MM-DD.','नुकसान की सही तारीख YYYY-MM-DD में बताइए।'),area:say('What area was affected? Include acres or hectares.','प्रभावित क्षेत्र और acres या hectares की इकाई बताइए।'),policy:say('What is the policy reference? Say UNKNOWN if unavailable.','पॉलिसी का संदर्भ बताइए। नहीं पता तो UNKNOWN कहें।')};
         return result(step==='review'?reduceConversation({...claim,step},'',farmer.language).reply:questions[step]);
     }
-    if(upper==='PROOFS')return result(say('Choose what to upload: crop photos, identity proof, crop proof, land record, policy or receipt. Identity proof is optional unless an applicable official requirement asks for it. Use a masked copy where accepted; never send an OTP. Stored files are not automatically verified.','फसल की फोटो, पहचान पत्र, फसल का प्रमाण, जमीन का रिकॉर्ड, पॉलिसी या रसीद चुनें। लागू आधिकारिक जरूरत हो तभी पहचान पत्र दें। जहाँ स्वीकार हो वहाँ जरूरी भाग छिपाकर प्रति दें। OTP न भेजें। सुरक्षित फाइल अपने आप सत्यापित नहीं होती।'));
+    if(upper==='PROOFS')return result(say('Choose what to upload. Say or tap the proof category, then send the file.','क्या भेजना है? प्रमाण का प्रकार बोलें या चुनें, फिर फाइल भेजें।'),{
+        kind:'list',prompt:'Choose proof type',button:'Choose proof type',
+        rows:PURPOSES.map(purpose=>({id:`UPLOAD ${purpose}`,title:PURPOSE_NAMES[purpose]})),
+    });
     const upload=t.match(/^UPLOAD\s+(crop_photo|identity|crop_proof|land_record|policy|receipt|other)$/iu);
     if(upload){const purpose=upload[1].toLowerCase();await client.query('UPDATE cases SET chat_state=$2 WHERE id=$1',[claim.id,{...state,uploadPurpose:purpose}]);return result(`${PURPOSE_NAMES[purpose]}\n${say('Send the original photo or PDF now. The file will be saved in this case as unreviewed.','अब असली फोटो या PDF भेजें। फाइल इसी केस में जाँच बाकी के रूप में सुरक्षित होगी।')}${purpose==='identity'?say('\nSend only what is required. Mask unnecessary ID details where accepted. Identity files are restricted and are not sent for AI reading.','\nकेवल जरूरी प्रमाण दें। जहाँ स्वीकार हो अनावश्यक पहचान जानकारी छिपाएँ। पहचान पत्र सीमित अनुमति में रहेगा और AI को पढ़ने के लिए नहीं भेजा जाएगा।'):''}`);}
     const classify=t.match(/^CLASSIFY\s+(\d+)\s+(crop_photo|identity|crop_proof|land_record|policy|receipt|other)$/iu);
@@ -79,7 +82,7 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
         const proposal=await ws.preview(client,actor,claim.id,'evidence_withdraw',{id:e.id});
         return result(say(`Withdraw item ${m[2]} from the working pack? Original retained. Reply APPROVE ACTION ${proposal.id}.`,`फोटो ${m[2]} को काम की सूची से हटाएँ? पुराना सबूत सुरक्षित रहेगा। पुष्टि: APPROVE ACTION ${proposal.id}`));
     }
-    if(upper==='PACK') return result(await documentReply('pack'));
+    if(upper==='PACK'||upper==='PREPARATION PACK') return result(await documentReply('pack'));
     async function documentReply(kind,options={}) {
         const r=await apply('document',{kind,...options});
         const link=await ws.portalLink(client,actor,claim,config,'document',r.documentId);
@@ -103,7 +106,7 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
         return result(say(`Policy reference: ${claim.fields.policy || 'unknown'}\n${docs.length} document(s) saved. PDF text layers are available to your authorized operator for review. For AI source reading, send READ DOC followed by the evidence number. Compare proposed details with the original. Confirm crop, season, parcel and area against the actual policy. Unknown policy? Ask your authorized bank/CSC/insurer for your enrolment record.\nSend REQUEST followed by the document you need to prepare a request draft.`,
             `पॉलिसी: ${claim.fields.policy || 'पता नहीं'}\n${docs.length} दस्तावेज़ सुरक्षित हैं। अधिकृत सहायक दस्तावेज़ पढ़कर समीक्षा कर सकता है। AI से पढ़वाने के लिए READ DOC और सबूत का नंबर भेजें। प्रस्ताव असली दस्तावेज़ से जाँचें। फसल, मौसम, खेत और क्षेत्र असली पॉलिसी से जाँचें। पॉलिसी नहीं मिले तो अधिकृत बैंक/CSC/बीमा कंपनी से नामांकन रिकॉर्ड माँगें।\nREQUEST और जरूरी दस्तावेज़ का नाम भेजकर अनुरोध ड्राफ्ट बनाएं।`));
     }
-    m=t.match(/^REQUEST\s+([\s\S]+)$/iu);if(m) return result(await documentReply('request',{items:m[1]}));
+    m=t.match(/^REQUEST\s+(?!OPERATOR(?:\s|$))([\s\S]+)$/iu);if(m) return result(await documentReply('request',{items:m[1]}));
     if(upper==='TASKS') {
         const b=await ws.bundle(client,actor,claim.id);const tasks=b.tasks.filter(t=>t.state==='open');
         return result(tasks.length?tasks.map(t=>`${t.id}\n${t.title}\n${t.due_at?new Date(t.due_at).toISOString():'No verified due date'}\nBasis: ${t.basis}`).join('\n\n').slice(0,3300)+say('\nDONE task-ID or SNOOZE task-ID hours.','\nDONE कार्य-ID या SNOOZE कार्य-ID घंटे भेजें।'):
@@ -111,11 +114,6 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     }
     m=t.match(/^(DONE|SNOOZE)\s+([a-f0-9-]{36})(?:\s+(\d{1,3}))?$/iu);
     if(m) {const hours=Number(m[3] || 24);if(hours<1||hours>720) throw fail('Choose a snooze of 1–720 hours.');await apply('task_update',{id:m[2],state:m[1].toUpperCase()==='DONE'?'done':'snooze',dueAt:new Date(Date.now()+hours*3600000).toISOString()});return result(say('Task updated. Completed tasks will not be reminded.','कार्य बदल दिया गया। पूरे काम की याद नहीं दिलाई जाएगी।'));}
-    if(upper==='PREFERENCES') return result(say(`Preferences: ${JSON.stringify(farmer.preferences)}\nREMINDERS / WEATHER / COMMUNITY / RETAIN / DISCREET / LOCATION followed by ON or OFF.\nQUIET 20 8 sets quiet hours in India time. STOP pauses all replies; saved case data remains.`,
-        `आपकी पसंद: ${JSON.stringify(farmer.preferences)}\nREMINDERS / WEATHER / COMMUNITY / RETAIN / DISCREET / LOCATION के बाद ON या OFF भेजें।\nQUIET 20 8 से रात 8 से सुबह 8 तक शांति का समय रखें। STOP से बॉट रुकेगा; केस सुरक्षित रहेगा।`));
-    m=t.match(/^(REMINDERS|WEATHER|COMMUNITY|RETAIN|DISCREET|LOCATION)\s+(ON|OFF)$/iu);
-    if(m) {const key={REMINDERS:'reminders',WEATHER:'weather',COMMUNITY:'community',RETAIN:'retainProfile',DISCREET:'discreet',LOCATION:'location'}[m[1].toUpperCase()];await apply('preferences',{[key]:m[2].toUpperCase()==='ON'});return result(say(`${m[1]} preference saved. No official report is created by this preference.`,`${m[1]} की पसंद सुरक्षित है। इससे आधिकारिक रिपोर्ट अपने आप नहीं बनती।`));}
-    m=t.match(/^QUIET\s+(\d{1,2})\s+(\d{1,2})$/iu);if(m) {await apply('preferences',{quietStart:Number(m[1]),quietEnd:Number(m[2])});return result(say('Quiet hours saved in India time.','भारत के समय के अनुसार शांति का समय सुरक्षित है।'));}
     if(upper==='SURVEY'||upper==='PAYMENT') {
         const b=await ws.bundle(client,actor,claim.id);const events=b.events.filter(e=>upper==='SURVEY'?e.kind.startsWith('survey'):e.kind.startsWith('payment')||e.kind==='decision');
         return result((events.length?events.map(e=>`${e.description}\n${e.verified?'Human-verified source':'Farmer/unverified report'} · ${e.source} · ${new Date(e.source_at).toISOString()}${e.details.amount!==null&&e.details.amount!==undefined?` · INR ${e.details.amount}`:''}`).join('\n\n'):
@@ -125,7 +123,8 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
         const payment=m[1].toUpperCase()==='PAYMENT ISSUE';
         await apply('event',{kind:payment?'payment_issue':'survey_requested',description:m[2],source:'Farmer WhatsApp statement',sourceAt:new Date().toISOString(),verified:false});
         await apply('task',{kind:payment?'payment':'survey',title:payment?'Review reported payment issue':'Review survey availability / observations',basis:'Farmer statement; obtain official source evidence before confirming.'});
-        return result(say('Your report is saved for follow-up. It is not an official confirmation.','आपकी बात आगे की मदद के लिए सुरक्षित है। यह आधिकारिक पुष्टि नहीं है।'));
+        return result(say('Your report is saved for follow-up. It is not an official confirmation.','आपकी बात आगे की मदद के लिए सुरक्षित है। यह आधिकारिक पुष्टि नहीं है।'),{kind:'buttons',prompt:'Follow-up options',
+            buttons:[{id:payment?'PAYMENT':'SURVEY',title:payment?'Payment record':'Survey record'},{id:'TASKS',title:'Follow-up tasks'},{id:'HUMAN',title:'Get human help'}]});
     }
     m=t.match(/^(SUBMITTED|ACK)\s+(.+)$/iu);if(m) {
         await apply('event',{kind:m[1].toUpperCase()==='ACK'?'acknowledgement':'submission',description:`Farmer reported reference: ${m[2]}`,reference:m[2],source:'Farmer WhatsApp statement; proof awaiting review',sourceAt:new Date().toISOString(),verified:false});

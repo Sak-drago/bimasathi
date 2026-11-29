@@ -240,7 +240,7 @@ async function apply(client,actor,claim,action,p) {
         const doc=(await client.query('SELECT * FROM case_documents WHERE id=$1 AND case_id=$2 FOR UPDATE',[p.id,claim.id])).rows[0];
         if(!doc) throw v.fail('Document not found.',404);
         // Document generation itself increments the case version once.
-        if(doc.material_hash!==materialHash(claim.fields)) throw v.fail('Case details changed since this draft. Generate and review a fresh version.',409);
+        if(doc.state==='superseded'||doc.material_hash!==materialHash(claim.fields)) throw v.fail('Case details changed since this draft. Generate and review a fresh version.',409);
         await client.query("UPDATE case_documents SET state='approved',approved_by=$2 WHERE id=$1",[doc.id,actorId(actor)]);
     } else if (action==='share_approve') {
         owner(actor,claim);
@@ -295,11 +295,15 @@ async function apply(client,actor,claim,action,p) {
             if(consent.kind==='operator') await client.query('UPDATE cases SET assigned_operator=NULL WHERE id=$1 AND assigned_operator=$2',[claim.id,consent.grantee]);
         }
     } else if (action==='preferences') {
-        owner(actor,claim); const prefs={...claim.preferences};
+        owner(actor,claim);
+        const stored=(await client.query('SELECT preferences FROM farmers WHERE phone=$1 FOR UPDATE',[claim.farmer_phone])).rows[0]?.preferences;
+        const prefs={quietStart:20,quietEnd:8,...stored};
         for(const key of ['reminders','weather','community','retainProfile','discreet','location']) if(p[key]!==undefined) prefs[key]=p[key]===true;
         for(const key of ['quietStart','quietEnd']) if(p[key]!==undefined) { const h=Number(p[key]); if(!Number.isInteger(h)||h<0||h>23) throw v.fail('Quiet hours must be 0–23.'); prefs[key]=h; }
         if(prefs.quietStart===prefs.quietEnd) throw v.fail('Choose different quiet-hour start/end times.');
         await client.query('UPDATE farmers SET preferences=$2 WHERE phone=$1',[claim.farmer_phone,prefs]);
+        await audit(client,claim,actor,action,p);
+        return {preferences:prefs};
     } else if (action==='corroboration') {
         if(!claim.preferences.location) throw v.fail('Farmer location consent is required before recording contextual location data.');
         const kind=p.kind; if(!['weather','satellite','location'].includes(kind)) throw v.fail('Choose weather, satellite or location.');
@@ -352,4 +356,4 @@ async function portalLink(client,actor,claim,config,purpose='portal',resourceId=
     const token=await issueToken(client,claim,purpose,actorId(actor),resourceId,purpose==='portal'?60:30);
     return `${config.publicUrl}/${purpose==='capture'?'capture.html':purpose==='document'?'document.html':'farmer.html'}#${token}`;
 }
-module.exports={getCase,bundle,allowedCases,makeCase,preview,commit,apply,event,audit,portalLink,owner,SCOPES};
+module.exports={getCase,bundle,allowedCases,makeCase,preview,commit,apply,event,audit,portalLink,owner,materialHash,SCOPES};

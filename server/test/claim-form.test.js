@@ -1,0 +1,197 @@
+'use strict';
+
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const { randomUUID }=require('node:crypto');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const { fields,parseField,parseDate }=require('../forms/fields');
+const { renderClaimForm }=require('../forms/render');
+const { PDFDocument }=require('../forms/pdf-lib');
+const { parseQuiet }=require('../chat-preferences');
+
+test('quiet hours parse a full spoken range and reject ambiguous or partial answers',()=>{
+    for(const phrase of ['8 PM to 8 AM','eight PM until eight AM','QUIET 20 8','20:00 to 08:00','रात ८ से सुबह ८ तक']){
+        assert.deepEqual(parseQuiet(phrase),{quietStart:20,quietEnd:8},phrase);
+    }
+    for(const phrase of ['8','8 to 8','24 to 8','8 pm tomorrow','8:30 to 8 am'])assert.equal(parseQuiet(phrase),undefined,phrase);
+});
+
+test('insurer field rules preserve spoken dates, decimal areas and conditional questions',()=>{
+    const date=new Date('2026-11-29T12:00:00+05:30');
+    assert.equal(parseDate('27th November 2026','loss_date',date),'2026-11-27');
+    assert.equal(parseDate('27th November2026','loss_date',date),'2026-11-27');
+    assert.equal(parseDate('twenty seventh November twenty twenty five','loss_date',date),'2025-11-27');
+    assert.equal(parseDate('November the twenty seventh two thousand and twenty five','loss_date',date),'2025-11-27');
+    assert.equal(parseDate('२७ नवंबर २०२६','loss_date',date),'2026-11-27');
+    assert.equal(parseDate('November 27, 2026','loss_date',date),'2026-11-27');
+    assert.equal(parseDate('30 February 2026','loss_date',date),null);
+    assert.equal(parseDate('yesterday','loss_date',date),null);
+    assert.equal(parseDate('12 December 2026','proposed_harvest_date',date),'2026-12-12');
+    const field=fields('sbi').find(f=>f.key==='insured_area_hectare');
+    assert.deepEqual(parseField(field,'१.५ एकड़'),{value:1.5,unit:'acres'});
+    assert.equal(parseField(field,'1.5 bighas'),null);
+    assert.equal(fields('sbi').some(f=>f.key==='harvesting_date'),false);
+    assert.equal(fields('sbi',{loss_cause_primary:'post_harvest'}).some(f=>f.key==='harvesting_date'),true);
+    assert.equal(fields('icici_lombard',{harvested:'no',pep_declaration:'no'}).some(f=>f.key==='pep_details'),false);
+    assert.equal(fields('icici_lombard',{harvested:'yes',pep_declaration:'yes'}).some(f=>f.key==='pep_details'),true);
+});
+
+test('both source PDFs are used and SBI has editable private fields',async()=>{
+    for(const template of ['sbi','icici_lombard']){
+        const bytes=await renderClaimForm(template,{farmer_name:'Sample Farmer',policy_number:'SAMPLE-01'},'CLM-12345678');
+        const source=await PDFDocument.load(await fs.readFile(path.join(__dirname,'../forms',template+'.pdf')));
+        const pdf=await PDFDocument.load(bytes);
+        assert.deepEqual(pdf.getPages().map(p=>p.getSize()),source.getPages().map(p=>p.getSize()));
+        assert.deepEqual(pdf.getForm().getFields().map(f=>f.getName()),template==='sbi'?['aadhaar_number','bank_account_number']:[]);
+    }
+});
+
+test('WhatsApp insurer flow gates review and download, reuses profile and serves template PDFs',{skip:process.env.RUN_DB_TESTS!=='1'},async t=>{
+    const { Pool }=require('pg');
+    const { migrate,claimJob }=require('../db');
+    const { acceptWebhook,processMessage }=require('../service');
+    const { createApp }=require('../index');
+    const { getForm }=require('../claim-form');
+    const schema='claim_test_'+randomUUID().replace(/-/g,'');
+    const admin=new Pool({connectionString:process.env.DATABASE_URL});
+    await admin.query('CREATE SCHEMA '+schema);
+    const pool=new Pool({connectionString:process.env.DATABASE_URL,options:'-c search_path='+schema});
+    const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'bms-claim-test-'));
+    let server;
+    t.after(async()=>{
+        if(server)await new Promise(resolve=>server.close(resolve));
+        await pool.end();
+        await admin.query('DROP SCHEMA '+schema+' CASCADE');
+        await admin.end();
+        await fs.rm(dataDir,{recursive:true,force:true});
+    });
+    await migrate(pool);
+    const config={phoneId:'123',businessNumber:'918882726993',dataDir,sendEnabled:false,secureCookies:false};
+    server=createApp(pool,config).listen(0,'127.0.0.1');
+    await new Promise(resolve=>server.once('listening',resolve));
+    config.publicUrl='https://test.invalid';
+    const base='http://127.0.0.1:'+server.address().port;
+    const sender='919999000066';
+    const image=await require('sharp')({create:{width:100,height:100,channels:3,background:'#369331'}}).png().toBuffer();
+    let sequence=0;
+    async function chat(text, type='audio', file, phone=sender){
+        const message={id:'form-'+(++sequence),sender:phone,type,phoneId:config.phoneId,text:type==='audio'?undefined:text};
+        await acceptWebhook(pool,{messages:[message],statuses:[]},config);
+        const job=await claimJob(pool,'inbox');
+        assert.ok(job);
+        await processMessage(pool,job,text,file,'',config);
+        return (await pool.query('SELECT * FROM outbox WHERE source_id=$1',[message.id])).rows[0];
+    }
+    const answers={
+        farmer_name:'My name is Sample Farmer',father_name_or_spouse_name:'Sample Parent',gender:'female',farmer_address:'42 Sample Road, Rampur',
+        bank_name:'Example Bank',bank_branch_location:'Rampur Branch',ifsc_code:'ABCD0123456',account_type:'savings account',has_crop_loan_or_kcc:'no',
+        insured_field_admin_area:'Rampur Block, North District, Example Gram Panchayat',insured_area_hectare:'2 hectares',
+        crop_name:'Wheat',loss_date:'27th November 2025',village:'Rampur',affected_area:'1.5 acres',loss_cause_primary:'hailstorm',
+        loss_event_summary:'Hail damaged the standing crop',place:'Rampur',form_sign_date:'28 November 2025',
+        mailing_village:'Rampur',mailing_tehsil:'Rampur Tehsil',mailing_district:'North District',mailing_state:'Rajasthan',mailing_pin_code:'302001',
+        policy_number:'SAMPLE-1103',crop_season_year:'Rabi 2025',sowing_date:'1 November 2025',crop_stage:'Standing crop',
+        harvested:'no',proposed_harvest_date:'2 December 2025',total_land_hectare:'3 hectares',total_land_insured_hectare:'2 hectares',
+        loanee_status:'non-loanee',survey_or_khasara_or_udyan_no:'Plot 42',notified_area_name:'Rampur',
+        sum_insured_rupees:'₹ 20,000',premium_paid_rupees:'600 rupees',premium_deduction_or_cover_note_date:'2 November 2025',
+        pep_declaration:'no',
+    };
+    async function finishFields(caseId, copyAddress=false){
+        for(let i=0;i<55;i++){
+            const form=await getForm(pool,caseId);
+            if(form.profileReview&&!form.profileApproved){
+                assert.match((await chat('confirm farmer details')).body,/Farmer details saved/);
+                continue;
+            }
+            const field=fields(form.template,form.values).find(f=>form.values[f.key]==null&&!form.skipped.includes(f.key));
+            if(!field)return;
+            const val=copyAddress&&field.key.startsWith('land_')?'same as mailing address':answers[field.key] || (!field.required?'skip':null);
+            assert.ok(val,`Missing fixture for ${field.key}`);
+            const response=await chat(val);
+            assert.doesNotMatch(response.body,/I could not use|complete the matching|No draft/i,field.key);
+            const now=await getForm(pool,caseId);
+            assert.ok(now.values[field.key]!=null || now.skipped.includes(field.key),`${field.key}: ${response.body}`);
+        }
+        assert.fail('Field loop did not finish');
+    }
+    async function review(caseId){
+        let response=await chat('review form');
+        assert.match(response.body,/Review 1\//);
+        for(let i=0;i<10;i++){
+            const confirm=response.payload.interactive.buttons.find(b=>b.id.startsWith('CLAIM CONFIRM'));
+            if(confirm)return confirm.id;
+            response=await chat('next review page');
+        }
+        assert.fail(`No confirmation after reviewing ${caseId}`);
+    }
+    async function download(response){
+        const token=response.body.match(/document\.html#([a-f0-9]{64})/iu)?.[1];
+        assert.ok(token,response.body);
+        const pdf=await fetch(base+`/api/shared-document/${token}?pdf=true`);
+        assert.equal(pdf.status,200);
+        assert.match(pdf.headers.get('content-type'),/^application\/pdf/);
+        assert.match(pdf.headers.get('content-disposition'),/claim_form-DRAFT\.pdf/);
+        const bytes=Buffer.from(await pdf.arrayBuffer());
+        assert.equal((await PDFDocument.load(bytes)).getPageCount(),2);
+        const json=await (await fetch(base+`/api/shared-document/${token}`)).json();
+        assert.match(json.document.content,/Sample Farmer/);
+        assert.match(json.document.content,/1.5 acres/);
+        assert.match(json.document.content,/2 hectares/);
+        return {bytes,doc:json.document};
+    }
+    await chat('BIMASATHI','text');await chat('English');
+    const start=await chat('fill my form');
+    assert.deepEqual(start.payload.interactive.buttons.slice(0,2).map(b=>b.title),['SBI General','ICICI Lombard']);
+    const selected=await chat('one');
+    assert.match(selected.body,/Farmer name/);
+    assert.match((await chat('download the claim form')).body,/Complete your details/);
+    assert.match((await chat('photos and proof')).body,/unlock the proof step/);
+    const case1=selected.case_id;
+    assert.match((await chat('reminders on')).body,/Reminders: on/);
+    assert.match((await chat('weather on')).body,/Reminders: on[\s\S]+Weather updates: on/);
+    assert.match((await chat('quiet hours')).body,/both different times/);
+    assert.match((await chat('Hi')).body,/times were unclear/i,'An open quiet-hours question does not reset to onboarding');
+    assert.match((await chat('9 PM to 7 AM')).body,/Quiet hours saved[\s\S]+Reminders: on[\s\S]+Weather updates: on[\s\S]+21:00 to 07:00/);
+    assert.match((await chat('resume claim form')).body,/Farmer name/);
+    await finishFields(case1);
+    assert.match((await chat('review form')).body,/Add at least one crop/);
+    await chat('identity proof');
+    assert.match((await chat(undefined,'image',{buffer:image,mimeType:'image/png'})).body,/Saved Identity proof/);
+    const proof=await chat('photos and proof');
+    assert.deepEqual(proof.payload.interactive.rows.slice(0,2).map(r=>r.title),['Crop photos','Crop proof']);
+    assert.equal(proof.payload.interactive.rows.some(r=>r.title==='Identity proof'),false);
+    await chat('crop photos');
+    assert.match((await chat(undefined,'image',{buffer:image,mimeType:'image/png'})).body,/Saved Crop photograph/);
+    const oldConfirm=await review(case1);
+    assert.match((await chat('change crop name to Barley')).body,/Saved Crop Name: Barley/i);
+    const newConfirm=await review(case1);
+    assert.notEqual(oldConfirm,newConfirm);
+    const stale=await chat(oldConfirm,'text');assert.match(stale.body,/Review/);assert.doesNotMatch(stale.body,/is ready/);
+    const sbi=await download(await chat('confirm claim form'));
+    assert.match(sbi.doc.content,/Barley/);
+    assert.equal((await PDFDocument.load(sbi.bytes)).getForm().getFields().length,2);
+    const fresh=await download(await chat('download claim form'));
+    assert.equal(fresh.doc.id,sbi.doc.id,'A repeat download refreshes the link for the same version');
+    const one=await chat('new claim');
+    assert.notEqual(one.case_id,case1);
+    await chat('ICICI Lombard');
+    const case2=one.case_id,second=await getForm(pool,case2);
+    assert.equal(second.values.farmer_name,'Sample Farmer');
+    assert.equal(second.values.mailing_address,answers.farmer_address);
+    assert.equal(second.values.crop_name,undefined);
+    assert.equal(second.values.loss_date,undefined);
+    await finishFields(case2,true);
+    assert.match((await chat('photos and proof')).body,/existing identity proof/);
+    assert.match((await chat('download claim form')).body,/Add at least one crop/);
+    await chat('option one');await chat(undefined,'image',{buffer:image,mimeType:'image/png'});
+    await review(case2);
+    const icici=await download(await chat('confirm claim form'));
+    assert.match(icici.doc.title,/ICICI Lombard/);
+    assert.match(icici.doc.content,/SAMPLE-1103/);
+    assert.equal((await PDFDocument.load(icici.bytes)).getForm().getFields().length,0);
+    await chat('BIMASATHI','text',null,'919999000067');await chat('English','audio',null,'919999000067');
+    const outsider=await chat('SBI General','audio',null,'919999000067');
+    assert.equal((await getForm(pool,outsider.case_id)).values.farmer_name,undefined);
+    assert.equal((await pool.query("SELECT count(*) FROM evidence WHERE metadata->>'purpose'='identity'")).rows[0].count,'1');
+});

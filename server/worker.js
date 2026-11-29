@@ -8,6 +8,8 @@ const { deliverOutgoing } = require('./outgoing');
 const { processMessage } = require('./service');
 const { scheduleTasks, eligibility } = require('./followups');
 const { getCase } = require('./workspace');
+const { interpretVoice }=require('./claim-form');
+const claimVoiceTerms=['SBI General','ICICI Lombard','crop proof','crop photos','claim form','IFSC','KCC'];
 
 function startWorker(pool, config) {
     let stopping = false;
@@ -27,7 +29,7 @@ function startWorker(pool, config) {
                             const media = await downloadMedia(config, job.payload.media?.id);
                             const farmer = (await pool.query('SELECT language,language_selected FROM farmers WHERE phone=$1', [job.sender])).rows[0];
                             let detected;
-                            text = await transcribe({...config,autoDetectVoiceLanguage:true,onVoiceLanguage:id=>{detected=id;}}, media.buffer, farmer?.language || 'hi');
+                            text = await transcribe({...config,autoDetectVoiceLanguage:true,onVoiceLanguage:id=>{detected=id;}}, media.buffer, farmer?.language || 'hi',claimVoiceTerms);
                             if(detected&&!farmer?.language_selected)await pool.query('UPDATE farmers SET language=$2,language_selected=true WHERE phone=$1',[job.sender,detected]);
                             await pool.query('UPDATE inbox SET transcript=$2 WHERE id=$1', [job.id, text]);
                         } catch (error) {
@@ -51,6 +53,7 @@ function startWorker(pool, config) {
                         if(detected)await pool.query('UPDATE farmers SET language=$2,language_selected=true WHERE phone=$1 AND NOT language_selected',[job.sender,detected]);
                     }
                     if(!voiceError) {
+                        text=await interpretVoice(pool,config,job,text);
                         try { aiPlan=await prepareIncomingAI(pool,config,job,text,mediaRecord); }
                         catch(error) {job.ai_error_code=error.code || 'SARVAM_CHAT_UNAVAILABLE';console.error('AI assistant unavailable:',job.ai_error_code);}
                     }

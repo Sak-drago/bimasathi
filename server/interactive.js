@@ -4,7 +4,8 @@ const path=require('node:path');
 const {LANGUAGES}=require('./languages');
 const ws=require('./workspace');
 const dictionaries=new Map();
-function label(text,lang){if(lang==='en')return text;if(!dictionaries.has(lang)){try{dictionaries.set(lang,JSON.parse(fs.readFileSync(path.join(__dirname,'public/locales',`${lang}.json`),'utf8')));}catch{return text;}}return dictionaries.get(lang)[text] || text;}
+const labelAliases={'Crop photos':'Crop photograph','Choose proof type':'Choose file purpose','Repeat question':'Repeat','Download claim form':'Download PDF','Choose option':'Choose an action'};
+function label(text,lang){if(lang==='en')return text;if(!dictionaries.has(lang)){try{dictionaries.set(lang,JSON.parse(fs.readFileSync(path.join(__dirname,'public/locales',`${lang}.json`),'utf8')));}catch{return text;}}return dictionaries.get(lang)[text] || dictionaries.get(lang)[labelAliases[text]] || text;}
 function fit(text,maximum){let result='';for(const item of new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(String(text))){if((result+item.segment).length>maximum-1)return result+'…';result+=item.segment;}return result;}
 async function interaction(client,{actor,claim,input,reply,aiSuggestionId,uploadedEvidenceNumber}){
     const command=String(input||'').trim().toUpperCase();
@@ -17,11 +18,11 @@ async function interaction(client,{actor,claim,input,reply,aiSuggestionId,upload
     }
     if(aiSuggestionId&&/ACCEPT AI/.test(reply))return {kind:'buttons',prompt:'Review details',buttons:[{id:`ACCEPT AI ${aiSuggestionId}`,title:'Accept details'},{id:`REJECT AI ${aiSuggestionId}`,title:'Discard'},{id:'FORM',title:'Fill details'}]};
     if(command==='MENU'||command==='HELP'||command==='BIMASATHI'||command==='LOSS')return rows([
-        ['FORM','Fill details'],['PROOFS','Photos and proof'],['REVIEW','Review details'],...(claim.farmer_phone===actor.id?[['PORTAL','Open website']]:[]),['LANGUAGES','Change language'],['HUMAN','Get human help'],['MENU 2','More actions']]);
+        ['FORM','Start or resume form'],['PROOFS','Photos and proof'],['CLAIM DOWNLOAD','Download claim form'],...(claim.farmer_phone===actor.id?[['PORTAL','Open website']]:[]),['LANGUAGES','Change language'],['HUMAN','Get human help'],['MENU 2','More actions']]);
     if(command==='MENU 2')return rows([['CHECKLIST','Preparation checklist'],['DOCUMENTS','Documents'],['TASKS','Tasks'],['PREFERENCES','Privacy and notifications'],['CASES','Your cases'],['NEW','New case'],['STATUS','Case status'],['APPEAL','Appeals'],['MENU 3','Help and settings'],['MENU','Back']]);
     if(command==='MENU 3')return rows([['PERMISSIONS','Permissions'],['CAPTURE','Camera task'],['SURVEY','Survey'],['PAYMENT','Payment'],['REPEAT','Repeat'],['SIMPLER','Simpler explanation'],['STOP','Stop replies'],['MENU','Back']]);
     if(command==='EDIT')return rows([['EDIT crop','Crop'],['EDIT village','Village'],['EDIT date','Loss date'],['EDIT area','Affected area'],['EDIT policy','Policy document'],['REVIEW','Review details'],['MENU','Back']]);
-    if(command==='DOCUMENTS')return rows([['PACK','Prepare pack'],['POLICY','Policy document'],['EVIDENCE','Photos and proof'],['MENU','Back']]);
+    if(command==='DOCUMENTS')return rows([['CLAIM DOWNLOAD','Download claim form'],['PREPARATION PACK','Preparation pack'],['POLICY','Policy document'],['EVIDENCE','Photos and proof'],['MENU','Back']]);
     if(command==='PROOFS')return rows([['UPLOAD crop_photo','Upload crop photo'],['UPLOAD identity','Identity proof'],['UPLOAD crop_proof','Crop proof'],['UPLOAD land_record','Land record'],['UPLOAD policy','Policy document'],['UPLOAD receipt','Receipt'],['EVIDENCE','Photos and proof'],['MENU','Back']]);
     if(claim?.step==='review'&&claim.farmer_phone===actor.id&&['REVIEW','FORM','ACCEPT AI','UNKNOWN'].some(v=>command.startsWith(v))){
         const proposal=await ws.preview(client,actor,claim.id,'confirm',{});

@@ -118,7 +118,27 @@ async function localize(config, text, lang, request = fetch) {
     if (tokens(text) !== tokens(result.text)) throw failure('AI_TRANSLATION_FACT_MISMATCH');
     return result.text.trim();
 }
+async function localizeClaimPrompt(config,text,lang,request=fetch){
+    const selected=language(lang);
+    if(!selected)throw failure('VOICE_LANGUAGE_UNSUPPORTED');
+    if(!text || text.length>12000)throw failure('AI_INPUT_SIZE');
+    const proofLabels=['Crop photos','Crop proof','Land record','Policy document','Receipt','Identity proof','Other document'];
+    const protectedValues=[];
+    const masked=text.replace(/https:\/\/[^\s]+|\bCLM-[A-F0-9]{8}\b|\b[0-9]+(?:[.,:/-][0-9]+)*\b|\b(?:Crop photos|Crop proof|Land record|Policy document|Receipt|Identity proof|Other document)\b/gu,value=>{
+        protectedValues.push(proofLabels.includes(value)?require('./interactive').label(value,lang):value);
+        return `[[KEEP_${protectedValues.length}]]`;
+    });
+    const script={hi:'Devanagari',mr:'Devanagari',bn:'Bengali',gu:'Gujarati',kn:'Kannada',ml:'Malayalam',od:'Oriya',pa:'Gurmukhi',ta:'Tamil',te:'Telugu'}[lang];
+    const result=await generate(config,{system:`You are a professional translator into ${selected.english}. Translate the supplied interface copy to natural ${selected.english}${script?` in ${script} script`:''}. Translate all prose and UI labels. Here crop means an agricultural crop. Preserve proper names. Retain each marker like [[KEEP_1]] verbatim, exactly once and in the original order. Do not emit any extra markers. Return just the JSON object with a translated text value.`,
+        parts:[{text:masked}],schema:{type:'object',properties:{text:{type:'string'}},required:['text']},maximum:4096},request);
+    if(typeof result.text!=='string' || !result.text.trim() || result.text.length>12000)throw failure('AI_INVALID_RESPONSE');
+    const order=[...result.text.matchAll(/\[\[KEEP_(\d+)\]\]/gu)].map(m=>Number(m[1]));
+    if(order.length!==protectedValues.length || order.some((number,index)=>number!==index+1))throw failure('AI_TRANSLATION_FACT_MISMATCH');
+    if(script&&!new RegExp(`\\p{Script=${script}}`,'u').test(result.text))throw failure('AI_TRANSLATION_LANGUAGE_MISMATCH');
+    return result.text.trim().replace(/\[\[KEEP_(\d+)\]\]/gu,(_,key)=>protectedValues[Number(key)-1]);
+}
 module.exports = { assist, generate, localize, validateResult, COMMANDS, NAVIGATION, CHAT_URL, CHAT_MODELS, SYSTEM, SCHEMA };
+module.exports.localizeClaimPrompt=localizeClaimPrompt;
 
 async function interpretControls(config, { text, lang, controls, focusedId }, request=fetch) {
     const selected=language(lang);if(!selected) throw failure('VOICE_LANGUAGE_UNSUPPORTED');

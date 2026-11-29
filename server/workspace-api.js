@@ -11,6 +11,12 @@ const {prepareBatch,approveBatch,eligibility}=require('./followups');
 const {requestAccess}=require('./chat-workflows');
 const v=require('./validation');
 const {installVoiceRoutes}=require('./intelligence-api');
+async function documentBytes(pool, doc) {
+    if(doc.kind!=='claim_form')return renderPdf(doc);
+    const pdf=(await pool.query('SELECT bytes FROM claim_form_pdfs WHERE document_id=$1',[doc.id])).rows[0];
+    if(!pdf)throw v.fail('Claim form unavailable. Return to WhatsApp to prepare a new draft.',404);
+    return pdf.bytes;
+}
 function requireRole(actor,roles=['admin']) {
     if(actor.kind!=='operator'||!actor.verified||actor.disabled||!roles.includes(actor.role)) throw v.fail('This action requires an authorized staff role.',403);
 }
@@ -44,7 +50,8 @@ function installPublicWorkspace(app,pool,config) {
         await authorize(pool,actor,claim);
         const doc=(await pool.query('SELECT * FROM case_documents WHERE id=$1 AND case_id=$2',[record.resource_id,record.case_id])).rows[0];
         if(!doc) throw v.fail('Document unavailable.',404);
-        if(req.query.pdf==='true') {res.type('application/pdf').set('Content-Disposition',`attachment; filename="${claim.id}-${doc.kind}-DRAFT.pdf"`).send(await renderPdf(doc));}
+        res.set('Cache-Control','private, no-store');
+        if(req.query.pdf==='true') {res.type('application/pdf').set('Content-Disposition',`attachment; filename="${claim.id}-${doc.kind}-DRAFT.pdf"`).send(await documentBytes(pool,doc));}
         else res.json({document:doc});
     });
 }
@@ -98,7 +105,7 @@ function installWorkspaceApi(app,pool,config) {
     app.get('/api/documents/:id/pdf',async(req,res)=>{
         const doc=(await pool.query('SELECT * FROM case_documents WHERE id=$1',[req.params.id])).rows[0];if(!doc) throw v.fail('Document not found.',404);
         await authorize(pool,req.actor,await ws.getCase(pool,doc.case_id));
-        res.type('application/pdf').set('Content-Disposition',`attachment; filename="${doc.case_id}-${doc.kind}-v${doc.revision}-DRAFT.pdf"`).send(await renderPdf(doc));
+        res.type('application/pdf').set('Cache-Control','private, no-store').set('Content-Disposition',`attachment; filename="${doc.case_id}-${doc.kind}-v${doc.revision}-DRAFT.pdf"`).send(await documentBytes(pool,doc));
     });
     app.post('/api/access-request',async(req,res)=>{
         const caseId=v.text(req.body.caseId,'Case ID',30).toUpperCase();

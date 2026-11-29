@@ -7,12 +7,13 @@ const { LANGUAGES,languageCommand } = require('./languages');
 const {automaticReadingAllowed,authorizeEvidence}=require('./evidence-policy');
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const { getForm, templateChoice }=require('./claim-form');
 
 function needsAI(text, media) {
     if (media) return media.buffer.length <= 10 * 1024 * 1024;
     const value = String(text || '').trim();
     if (!value || isStart(value) || command(value)) return false;
-    if(languageCommand(value)||/^(?:FORM|EDIT|PROOFS|UPLOAD|CLASSIFY)(?:\s|$)/iu.test(value))return false;
+    if(languageCommand(value)||templateChoice(value)||/^(?:FORM|QUICK REPORT|EDIT|PROOFS|UPLOAD|CLASSIFY|CLAIM)(?:\s|$)/iu.test(value))return false;
     if(/^CONNECT\s+[a-f0-9]{64}$/iu.test(value))return false;
     if(/^LANGUAGES(?: 2)?[.!।]?$/iu.test(value))return false;
     if (LANGUAGES.some(l => [l.id,l.code,l.name,l.english].some(n => n.toLowerCase() === value.toLowerCase().replace(/^language\s+/i,'')))) return false;
@@ -24,7 +25,11 @@ async function prepareIncomingAI(pool, config, job, text, media) {
     const farmer = (await pool.query('SELECT active_case_id,intro_sent,onboarding_pending FROM farmers WHERE phone=$1', [job.sender])).rows[0];
     if(!farmer?.intro_sent||farmer.onboarding_pending)return;
     if (!farmer?.active_case_id) return;
+    const form=await getForm(pool,farmer.active_case_id);
+    if(form && !form.paused && !/^READ DOC(?:UMENT)?\s/iu.test(String(text || '')))return;
     const c = await flow.context(pool, { kind: 'farmer', id: job.sender }, farmer.active_case_id);
+    if(!media&&(c.claim.chat_state?.setting==='quiet'||/^(?:(?:set |change )?quiet|pref|preferences|settings|reminders|weather|community|retain|discreet|location|turn on|turn off)(?:\s|$)/iu.test(text)))return;
+    if(c.claim.chat_state?.claimTemplatePrompt && !media)return;
     if(c.claim.chat_state?.flow==='intake'&&!media&&!/^READ DOC/iu.test(String(text))&&!require('./guided-input').guidedInput(text,c.claim,c.claim.language).needsAI)return;
     if(media&&!automaticReadingAllowed({metadata:{purpose:c.claim.chat_state?.uploadPurpose}}))return;
     if (job.ai_plan?.caseId === c.claim.id && job.ai_plan.version === c.claim.version && job.ai_plan.result?.modelUsed === (config.sarvamChatModel || 'sarvam-105b')) return job.ai_plan;

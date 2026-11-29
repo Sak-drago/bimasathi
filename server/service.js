@@ -14,6 +14,8 @@ const { saveEvidence } = require('./files');
 const workspace = require('./workspace');
 const validation = require('./validation');
 const welcome=require('./welcome');
+const claimForms=require('./claim-form');
+const {handlePreferences}=require('./chat-preferences');
 
 async function acceptWebhook(pool, parsed, config) {
     return transaction(pool, async client => {
@@ -56,7 +58,7 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
         }
         let reply;
         let claim;
-        let aiSuggestionId,uploadedEvidenceNumber,interactionInput;
+        let aiSuggestionId,uploadedEvidenceNumber,interactionInput,taskInteraction,translate;
         const userInput=String(text||'');
         let value = normalizeInput(text);
         if (/^(stop|बंद)$/iu.test(value)) {
@@ -73,8 +75,8 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             if(claim) {try {await authorize(client,actor,claim);} catch {claim=null;}}
             if (!claim) claim = (await client.query('SELECT * FROM cases WHERE farmer_phone=$1 ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE', [job.sender])).rows[0];
             if (!claim || /^(new|नया)$/iu.test(value)) {
-                claim = { id: `CLM-${randomUUID().slice(0, 8).toUpperCase()}`, fields: {}, status: 'Draft', step: 'story' };
-                await client.query('INSERT INTO cases(id,farmer_phone) VALUES($1,$2)', [claim.id, job.sender]);
+                const id = `CLM-${randomUUID().slice(0, 8).toUpperCase()}`;
+                claim=(await client.query('INSERT INTO cases(id,farmer_phone) VALUES($1,$2) RETURNING *', [id, job.sender])).rows[0];
             }
             await client.query('UPDATE farmers SET active_case_id=$2 WHERE phone=$1', [job.sender, claim.id]);
             await client.query('SAVEPOINT chat_action');
@@ -90,7 +92,12 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             const decision=String(text || '').trim().match(/^(ACCEPT AI|REJECT AI)(?:\s+([a-f0-9-]{36}))?[.!।]?$/iu);
             const open = cleanDictation(text).match(/^(?:open|खोलो)\s+(CLM-[A-F0-9]{8})$/iu);
             const helper=cleanDictation(text).match(/^HELPER\s+(CLM-[A-F0-9]{8})$/iu);
-            let workflow=helper || open || mediaRecord || chosenLanguage || decision || !farmer.intro_sent || farmer.onboarding_pending || !String(text || '').trim() ? {handled:false} : await handleWorkflow(client,{farmer,claim,job,text:isStart(value)&&claim.step!=='story'?'STATUS':text,config});
+            const context={farmer,claim,job,text,config};
+            const skipWorkflow=helper || open || mediaRecord || chosenLanguage || decision || !farmer.intro_sent || farmer.onboarding_pending || !String(text || '').trim();
+            let workflow={handled:false};
+            if(!skipWorkflow && !isStart(value) && (!welcome.greeting(text)||claim.chat_state?.setting==='quiet')) {
+                workflow=await handlePreferences(client,context) || await claimForms.handleClaimForm(client,context) || await handleWorkflow(client,context);
+            }
             if(!workflow.handled&&!chosenLanguage&&!mediaRecord&&!decision&&!open&&!helper&&farmer.intro_sent&&!farmer.onboarding_pending){
                 const guided=require('./guided-input').guidedInput(text,claim,farmer.language);
                 if(guided.reply)workflow={handled:true,reply:guided.reply};
@@ -109,7 +116,7 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                 if(claim.chat_state?.pendingWelcomeFile){uploadedEvidenceNumber=claim.chat_state.pendingWelcomeFile;await client.query("UPDATE cases SET chat_state=chat_state-'pendingWelcomeFile' WHERE id=$1",[claim.id]);}
                 reply=`${!farmer.intro_sent?(chosenLanguage.id==='en'?welcome.introduction:welcome.introductionHindi)+'\n':''}Language: ${chosenLanguage.name}. Send your account or MENU. / भाषा चुनी गई है। अपनी बात या MENU भेजें।`;
                 interactionInput='MENU';
-            }else if(isStart(value)||welcome.greeting(text)){
+            }else if(isStart(value)||welcome.greeting(text)&&!workflow.handled){
                 reply=farmer.language==='en'?`Welcome back to BimaSathi. Your language is ${LANGUAGES.find(l=>l.id===farmer.language)?.name || farmer.language}. Your saved case is ready. Choose an action below, or change language from the menu.`:`बीमासाथी में फिर स्वागत है। आपकी भाषा ${LANGUAGES.find(l=>l.id===farmer.language)?.name || farmer.language} याद है। अपना काम चुनें या मेनू से भाषा बदलें।`;
                 interactionInput='MENU';
             } else if(/^languages(?: 2)?$/iu.test(value)) {
@@ -126,7 +133,11 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             } else if(helper) {
                 await requestAccess(client,actor,helper[1].toUpperCase(),'helper',job.sender);
                 reply='Access request recorded if the case is available. The farmer must open PERMISSIONS and approve it from their own WhatsApp account. No case information has been shared. / किसान की मंजूरी तक कोई केस जानकारी नहीं मिलेगी।';
-            } else if(workflow.handled) reply=workflow.reply;
+            } else if(workflow.handled) {
+                reply=workflow.reply;
+                taskInteraction=workflow.interactive;
+                translate=workflow.translate;
+            }
             else if (open) {
                 const selected = await client.query('SELECT * FROM cases WHERE id=$1 FOR UPDATE', [open[1].toUpperCase()]);
                 let permitted=false;
@@ -135,7 +146,11 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                 else {
                     claim = selected.rows[0];
                     await client.query('UPDATE farmers SET active_case_id=$2 WHERE phone=$1', [job.sender, claim.id]);
-                    reply = (await handleWorkflow(client,{farmer,claim,job,text:'STATUS',config})).reply;
+                    const workflow=await claimForms.getForm(client,claim.id)
+                        ? await claimForms.handleClaimForm(client,{farmer,claim,job,text:'CLAIM RESUME',config})
+                        : await handleWorkflow(client,{farmer,claim,job,text:'STATUS',config});
+                    reply=workflow?.reply || 'Case opened. Choose an action below.';
+                    taskInteraction=workflow?.interactive;translate=workflow?.translate;
                 }
             } else if (value === 'cases') {
                 const list = (await workspace.allowedCases(client,actor)).slice(0,12);
@@ -175,7 +190,25 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                 reply = voiceFailureReply(voiceError || 'SARVAM_NOT_CONFIGURED', farmer.language);
             } else if (mediaRecord) {
                 if(mediaRecord.buffer) {
-                    const saved=await saveEvidence(client,config,claim,actor,mediaRecord.buffer,mediaRecord.mimeType,{filename:job.payload.media?.filename || 'WhatsApp upload',caption:job.payload.media?.caption,purpose:claim.chat_state?.uploadPurpose},job.id);
+                    const form=await claimForms.getForm(client,claim.id);
+                    const upload=await claimForms.uploadContext(client,claim,actor);
+                    const purpose=upload?.uploadPurpose || claim.chat_state?.uploadPurpose;
+                    if(form && !form.paused && !upload) {
+                        const step=await claimForms.handleClaimForm(client,{...context,text:'CLAIM RESUME'});
+                        if(step) {
+                            reply='Complete your details before adding proof. This file has not been saved.\n'+step.reply;
+                            taskInteraction=step.interactive;translate=step.translate;
+                        }
+                    } else if(upload && (!purpose || purpose==='crop_photo'&&!mediaRecord.mimeType.startsWith('image/'))) {
+                        const step=await claimForms.handleClaimForm(client,{...context,text:'CLAIM PROOFS'});
+                        reply=(!purpose?'Choose what this file shows, then send it again.':'Crop photos must be images. For a PDF, choose Crop proof and send it again.')+'\n'+step.reply;
+                        taskInteraction=step.interactive;translate=step.translate;
+                    } else {
+                    const saved=await saveEvidence(client,config,claim,actor,mediaRecord.buffer,mediaRecord.mimeType,{filename:job.payload.media?.filename || 'WhatsApp upload',caption:job.payload.media?.caption,purpose},job.id);
+                    if(upload) {
+                        const step=await claimForms.proofSaved(client,claim,upload,purpose);
+                        reply=step.reply;taskInteraction=step.interactive;translate=step.translate;
+                    } else {
                     const list=(await client.query('SELECT id FROM evidence WHERE case_id=$1 ORDER BY created_at,id',[claim.id])).rows;uploadedEvidenceNumber=list.findIndex(e=>e.id===saved.id)+1;
                     const state={...claim.chat_state};delete state.uploadPurpose;await client.query('UPDATE cases SET chat_state=$2 WHERE id=$1',[claim.id,state]);
                     reply=`Evidence saved for ${claim.id}. / सबूत सुरक्षित है।\n${saved.analysis.flags.join('\n')}\nThis has not been sent to an insurer. Send EVIDENCE for annotations, or PACK for a draft. / बीमा कंपनी को नहीं भेजा गया है।`;
@@ -184,6 +217,8 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                         const suggestion=await aiFlow.proposeAI(client,actor,config,{caseId:claim.id,text:aiPlan.text,result:aiPlan.result,evidenceId:saved.id,sourceId:job.id});
                         aiSuggestionId=suggestion.id;
                         reply+=`\n\n${aiFlow.suggestionReadback(suggestion,farmer.language)}`;
+                    }
+                    }
                     }
                 } else {
                 await client.query(`INSERT INTO evidence(id,case_id,source_id,mime_type,relative_path,sha256)
@@ -202,7 +237,8 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                 aiSuggestionId=suggestion.id;
                 reply=aiFlow.suggestionReadback(suggestion,farmer.language);
             } else if (/^(new|नया)$/iu.test(value)) {
-                reply = reduceConversation(claim, '', farmer.language).reply;
+                const start=await claimForms.start(client,claim);
+                reply=start.reply;taskInteraction=start.interactive;translate=start.translate;
             } else {
                 await authorize(client,actor,claim,'edit');
                 if(claim.status==='Closed') throw Object.assign(new Error('This case is closed. Send REOPEN followed by the reason.'),{public:true,status:400});
@@ -253,9 +289,9 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                 aiModel:aiPlan ? aiPlan.result.modelUsed || config.sarvamChatModel : undefined }]);
         }
         let interactive;
-        if(claim&&reply){const current=await workspace.getCase(client,claim.id);interactive=await require('./interactive').interaction(client,{actor:{kind:'farmer',id:job.sender},claim:current,input:interactionInput||userInput,reply,aiSuggestionId,uploadedEvidenceNumber});}
+        if(claim&&reply){const current=await workspace.getCase(client,claim.id);interactive=taskInteraction || await require('./interactive').interaction(client,{actor:{kind:'farmer',id:job.sender},claim:current,input:interactionInput||userInput,reply,aiSuggestionId,uploadedEvidenceNumber});}
         await client.query(`INSERT INTO outbox(source_id,recipient,body,language,speech_requested,payload,case_id) VALUES($1,$2,$3,$4,$5,$6,$7)
-            ON CONFLICT(source_id) DO NOTHING`, [job.id, job.sender, reply,farmer?.language || 'hi',config.speechOutputEnabled===true,{interactive},claim?.id || null]);
+            ON CONFLICT(source_id) DO NOTHING`, [job.id, job.sender, reply,farmer?.language || 'hi',config.speechOutputEnabled===true,{interactive,translate},claim?.id || null]);
         await client.query("UPDATE inbox SET status='done',locked_at=NULL,error_code=NULL WHERE id=$1", [job.id]);
         if (voiceError) await client.query('UPDATE inbox SET voice_error_code=$2 WHERE id=$1', [job.id, voiceError]);
     });

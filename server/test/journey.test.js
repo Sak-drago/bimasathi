@@ -74,7 +74,7 @@ test('interactive delivery survives audio failure without repeating a native men
  }
 });
 
-test('full guided WhatsApp form, confirmations, evidence classification and separate ID consent',{skip:process.env.RUN_DB_TESTS!=='1'},async t=>{
+test('quick loss report, confirmations, evidence classification and separate ID consent',{skip:process.env.RUN_DB_TESTS!=='1'},async t=>{
  const schema='bms_test_'+randomUUID().replace(/-/g,'');const admin=new Pool({connectionString:process.env.DATABASE_URL});await admin.query('CREATE SCHEMA '+schema);
  const pool=new Pool({connectionString:process.env.DATABASE_URL,options:'-c search_path='+schema});
  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'bms-journey-test-'));
@@ -84,7 +84,7 @@ test('full guided WhatsApp form, confirmations, evidence classification and sepa
  async function chat(text,media){const m={id:'journey-'+(++seq),sender:owner.id,phoneId:'123',text,type:media?'image':'text',displayName:'Synthetic farmer'};await acceptWebhook(pool,{messages:[m],statuses:[]},config);const job=await claimJob(pool,'inbox');await processMessage(pool,job,text,media,'',config);return(await pool.query('SELECT * FROM outbox WHERE source_id=$1',[m.id])).rows[0];}
  await chat('BIMASATHI');await chat('English');
  for(const command of ['MENU','MENU 2','MENU 3','DOCUMENTS','LANGUAGES','LANGUAGES 2']){const out=await chat(command);assert.ok(out.payload.interactive);assert.deepEqual((await pool.query('SELECT fields FROM cases WHERE farmer_phone=$1',[owner.id])).rows[0].fields,{});}
- let reply=await chat('FORM');assert.match(reply.body,/Describe your crop loss/);
+ let reply=await chat('QUICK REPORT');assert.match(reply.body,/Describe your crop loss/);
  let id=(await pool.query('SELECT active_case_id FROM farmers WHERE phone=$1',[owner.id])).rows[0].active_case_id;
  for(const text of ['Rain affected the field yesterday.','Wheat','Synthetic village, Test district'])await chat(text);
  assert.match((await chat('yesterday')).body,/YYYY-MM-DD|date/i);assert.equal((await ws.getCase(pool,id)).fields.lossDate,undefined);
