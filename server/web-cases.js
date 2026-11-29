@@ -75,6 +75,8 @@ function installWebCases(app,pool,config,{validate}) {
     app.post('/api/chat/understand',async(req,res)=>{
         const actor=await browserActor(pool,req);const text=require('./validation').text(req.body.text,'Message',6000);
         const selected=language(req.body.language);if(!selected)throw fail('Choose a supported language.');
+        // Keyless demo: the chat's local understanding handles this; say "not configured", not a server crash.
+        if(!config.aiEnabled||!config.sarvamKey?.trim())return res.status(503).json({error:'Language model is not configured.',code:'MODEL_DISABLED'});
         let fields={};if(req.body.caseId){const claim=await ws.getCase(pool,req.body.caseId);await authorize(pool,actor,claim);fields=claim.fields;}
         const result=await limited(actorId(actor),()=>require('./ai').assist(config,{text,lang:selected.id,context:{surface:'Farmer browser chat. Propose literal fields only; final readback confirms them.',fields}}));
         res.json(result);
