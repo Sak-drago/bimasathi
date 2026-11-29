@@ -18,13 +18,14 @@ function findTunnelUrl(log) {
 async function docker(args) {
     const result = await execute(process.execPath, [path.join(__dirname, 'docker-selfhost.js'), ...args],
         { cwd: root, windowsHide: true, timeout: 60000, maxBuffer: 1024 * 1024 });
-    return result.stdout;
+    // Compose can forward cloudflared's URL announcement through stderr.
+    return `${result.stdout}\n${result.stderr}`;
 }
 
-async function refresh() {
+async function refresh({ reuseTunnel = false } = {}) {
     const config = configuration();
     // Recreate only the expendable tunnel; database/evidence volumes are preserved.
-    await docker(['--profile', 'tunnel', 'up', '-d', '--force-recreate', 'tunnel']);
+    if (!reuseTunnel) await docker(['--profile', 'tunnel', 'up', '-d', '--force-recreate', 'tunnel']);
     let url;
     for (let attempt = 0; attempt < 25; attempt++) {
         url = findTunnelUrl(await docker(['logs', '--tail=80', 'tunnel']));
@@ -77,7 +78,7 @@ async function refresh() {
     console.log(JSON.stringify({ webhookConfigured: true, publicUrl: url, webhookUrl: `${url}/webhook/whatsapp` }, null, 2));
 }
 
-if (require.main === module) refresh().catch(error => {
+if (require.main === module) refresh({ reuseTunnel: process.argv.includes('--reuse-tunnel') }).catch(error => {
     console.error('Webhook refresh failed:', error.code || error.name);
     process.exitCode = 1;
 });

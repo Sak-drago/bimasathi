@@ -63,3 +63,5 @@ The user selected **+91 8882726993** and confirmed it is unused on WhatsApp. Its
 Once the real Phone Number ID and Messaging/WABA ID are saved locally, run `npm.cmd run whatsapp:finish-setup` **from the host repository**. It verifies the exact number/account, refuses personal/coexistence/unverified numbers, generates and privately saves a two-step PIN only when registration is needed, registers the verified number, subscribes the account with readback, and enables replies/reloads Docker only after Meta confirms the number is connected. Meta's publishing and billing requirements remain applicable.
 
 If the temporary tunnel expires, run `npm.cmd run whatsapp:refresh-webhook` **on the host**. It replaces only the tunnel, checks the public verification challenge, and updates/readbacks the app callback. It uses HTTP/2 to avoid the observed unreliable QUIC connection.
+
+If a replacement tunnel is already running, `node scripts/refresh-webhook.js --reuse-tunnel` retries webhook registration without replacing that tunnel or changing its address again.
