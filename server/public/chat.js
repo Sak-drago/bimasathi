@@ -320,7 +320,7 @@
     }catch{save();bot(t('needsAttention'));await turn(t('needsAttention'),{listenAfter:false});}
     finally{saving=false;}
   }
-  function receiptActions(id){chips([{label:t('openCase'),run:()=>location.assign('/farmer.html?case='+encodeURIComponent(id))},{label:t('connectWhatsApp'),run:()=>connectCase(id)},{label:t('proofs'),run:addProof},...menuChips()]);}
+  function receiptActions(id){chips([{label:t('openCase'),run:()=>location.assign('/farmer.html?case='+encodeURIComponent(id))},{label:t('connectWhatsApp'),run:()=>connectCase(id)},{label:t('proofs'),run:addProof},...menuChips().filter(c=>c.label!==t('proofs'))]);}
   async function connectCase(id){try{const result=await window.BimaChat.request(`/api/chat-reports/${id}/connect`,{});if(result.url){const a=document.createElement('a');a.href=result.url;a.textContent=t('connectWhatsApp');bubble('bot',a);await turn(t('connectWhatsApp'),{listenAfter:false});}else receiptActions(id);}catch{bot(t('needsAttention'));}}
   async function addProof(){
     const purposes=['crop_photo','identity','crop_proof','land_record','policy','receipt'];
@@ -335,7 +335,8 @@
   async function startRejected(){
     stopListening();S.stage='menu';save();
     try{const {cases}=await window.BimaChat.request('/api/chat-reports');const rejected=cases.filter(c=>c.status==='Rejected');
-      if(!rejected.length){bot(t('noCases'));return turn(t('noCases'),{listenAfter:false});}
+      // No rejected case on this phone yet: never a dead end. Offer the menu (add the rejection letter as proof, report, help).
+      if(!rejected.length){bot(t('noCases'));chips(menuChips().filter(c=>c.run!==startRejected));return turn(t('noCases'),{listenAfter:false});}
       chips(rejected.map(c=>({label:`${c.id} · ${c.fields.crop || ''}`,run:()=>location.assign('/farmer.html?case='+encodeURIComponent(c.id)+'&tab=appeals')})));
     }catch{bot(t('needsAttention'));}
   }
