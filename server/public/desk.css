@@ -76,6 +76,6 @@ h2 { font-size: 1.3rem; margin: 0; }
 .tag.chat { background: #d9fdd3; color: #0b5c44; }
 .empty { padding: 30px; text-align: center; color: var(--muted); }
 
-@media (max-width: 900px) { .desk { grid-template-columns: 1fr; padding: 12px; } }
+@media (max-width: 900px) { .desk { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
 @media (max-width: 520px) { .report { grid-template-columns: 1fr; } .entry, .queue { padding: 16px; } .item { grid-template-columns: 78px 1fr; } }
 @media (prefers-reduced-motion: reduce) { .mic.on, .item.new { animation: none; } .report input, .report select { transition: none; } }
