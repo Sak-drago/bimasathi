@@ -33,6 +33,7 @@ data/
 .tools/
 .docker-selfhost/
 BimaSathi-Ready-to-Run.zip
+*.zip
 
 # Internal docs
 *.docx

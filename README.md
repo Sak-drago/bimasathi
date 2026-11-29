@@ -2,6 +2,12 @@
 
 The active runtime is a self-hosted Node.js application, PostgreSQL database and private evidence storage deployed with Docker. WhatsApp and the website share cases, reviewed fields, documents, tasks, consent and audit history. No AWS runtime or managed database is used. Speech uses Sarvam Saaras v4 and Bulbul v4 Flash; AI assistance uses Sarvam-105B with source-linked, unconfirmed suggestions. Document text extraction/OCR runs locally.
 
+The shared repository is [Sak-drago/bimasathi](https://github.com/Sak-drago/bimasathi). The home page opens the farmer voice chat at `/chat.html`; `/desk.html` provides the new operator voice desk, and `/operator.html` keeps the detailed case workspace.
+
+For a fresh clone without keys, run `docker compose up -d --build` and open http://localhost:3000. The app shows its demo operator password only when no private operator password is configured. Add your own private configuration to enable the connected services.
+
+For an existing installation with `.env.selfhost`, use `node scripts/docker-selfhost.js up -d --build`. This helper retains the `bimasathi-selfhost` project name, existing database/evidence volumes and configured host port. Set `COMPOSE_PROJECT_NAME` explicitly if your installation uses another project name. Keep environment files and private ZIP exports out of GitHub.
+
 Open **http://localhost:3100/** for the home page and **http://localhost:3100/operator.html** for the operator workspace. Sign in as project administrator with a blank email and the existing `OPERATOR_PASSWORD` from ignored `.env.selfhost`. All staff need case-specific farmer approval; see the access steps below.
 
 ```powershell
@@ -46,7 +52,7 @@ The integration suite uses a unique disposable PostgreSQL schema and removes onl
 
 ## Old source
 
-The pre-existing `src/lambdas`, `src/shared`, `template.yaml`, SAM scripts, Amplify files and the earlier React dashboard are retained as historical reference, including the user's uncommitted changes. They are not imported by `server/`, included in the Docker image, or used by the active npm commands. The new service uses its own database; it does not access or migrate historical cloud data. The active website is implemented in `server/public`; the earlier dashboard remains excluded.
+The earlier AWS/SAM application and React dashboard are excluded from this repository. The active website lives in `server/public`. When switching an existing checkout from the old repository, preserve its uncommitted work in a local backup or stash before checking out this repository; do not overwrite it or reintroduce removed cloud-deployment files. The self-hosted service does not access or migrate historical cloud data.
 
 Use a stable HTTPS domain and keep Docker running on your own machine or a non-AWS server for judging. The optional quick tunnel is temporary; its hostname can change when restarted.
 
