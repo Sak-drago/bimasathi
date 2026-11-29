@@ -2,10 +2,21 @@
 
 .pill{font-size:.875rem}.case-card time{font-size:.8rem}progress{accent-color:var(--green);flex:1;min-width:80px;width:100%;height:16px}
 /* Shared voice controls stay available above the mobile keyboard and dialogs. */
-.voice-dock{position:fixed;bottom:0;left:0;right:0;z-index:1200;background:#fff;border-top:2px solid #176348;padding:.65rem 1rem;box-shadow:0 -4px 24px #103c2820;max-height:38vh;overflow:auto}
-.voice-dock[hidden]{display:none}.voice-tools{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.voice-tools button{min-height:44px;font-size:1rem}.voice-language-label{display:flex;align-items:center;gap:.4rem;font-size:1rem}.voice-language-label select{width:auto;min-width:7rem}.voice-dock p{margin:.35rem 0 0;font-size:.9rem;line-height:1.4}.voice-dock #voice-transcript{max-height:5rem;overflow:auto}
-body:has(.voice-dock:not([hidden])){padding-bottom:11rem}dialog[open]{max-height:calc(100vh - 13rem);overflow:auto}body:has(dialog[open]) .voice-dock{z-index:2147483647}
-@media(max-width:640px){.voice-dock{padding:.55rem}.voice-tools{gap:.35rem}.voice-tools button{flex:1;padding:.5rem}.voice-language-label{width:100%;justify-content:space-between}.voice-language-label select{width:60%}body:has(.voice-dock:not([hidden])){padding-bottom:15rem}}
+/* Voice helper: a small pill in the corner until the person opens it. Never a full-width strip over the page. */
+.voice-dock{position:fixed;right:1rem;bottom:1rem;z-index:1200;display:flex;flex-direction:column;align-items:flex-end;gap:.5rem;max-width:min(560px,calc(100vw - 2rem));pointer-events:none}
+.voice-dock>*{pointer-events:auto}.voice-dock[hidden]{display:none}
+.voice-head{display:flex;gap:.5rem;order:2}
+.voice-toggle,.voice-quick-stop{min-height:48px;padding:0 1.1rem;border-radius:999px;font-size:1rem;font-weight:700;box-shadow:0 4px 16px #103c2830}
+.voice-toggle{background:#176348;color:#fff;border:2px solid #176348}.voice-dock.open .voice-toggle{background:#fff;color:#176348}
+.voice-quick-stop{background:#fff;color:#8a1c1c;border:2px solid #8a1c1c}
+.voice-panel{order:1;background:#fff;border:2px solid #176348;border-radius:16px;padding:.75rem 1rem;box-shadow:0 8px 32px #103c2830;max-height:50vh;overflow:auto}
+.voice-panel[hidden]{display:none}
+.voice-tools{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.voice-tools button{min-height:44px;font-size:1rem}.voice-language-label{display:flex;align-items:center;gap:.4rem;font-size:1rem}.voice-language-label select{width:auto;min-width:7rem}
+.voice-dock .voice-auto,.voice-dock .voice-language-label{display:flex;flex-direction:row;align-items:center;gap:.5rem;margin:0;font-size:.95rem;min-height:44px}.voice-dock .voice-auto input{width:22px;height:22px;min-height:0;margin:0;flex:none}
+.voice-dock p{margin:.35rem 0 0;font-size:.9rem;line-height:1.4}.voice-dock #voice-transcript{max-height:5rem;overflow:auto}
+dialog[open]{max-height:calc(100vh - 4rem);overflow:auto}
+body:has(.voice-dock:not([hidden])){padding-bottom:5rem}body:has(dialog[open]) .voice-dock{z-index:2147483647}
+@media(max-width:640px){.voice-dock{right:.75rem;bottom:.75rem;max-width:calc(100vw - 1.5rem)}.voice-tools{gap:.35rem}.voice-tools button{flex:1;padding:.5rem}.voice-language-label{width:100%;justify-content:space-between}.voice-language-label select{width:60%}}
 
-.site-language{display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem;background:#eff5ed;border-bottom:1px solid #ccdccc;font-size:.9rem;position:relative;z-index:15}.site-language select{width:auto;min-width:9rem}.site-language span{color:#155b43}body>.site-language{order:-1}body{display:flex;flex-direction:column;min-height:100vh}dialog[open] .voice-dock{position:sticky;bottom:-2rem;margin:1rem -1rem -1rem} @media(max-width:640px){.site-language{flex-wrap:wrap}.site-language select{flex:1;min-width:0}}
+.site-language{display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem;background:#eff5ed;border-bottom:1px solid #ccdccc;font-size:.9rem;position:relative;z-index:15}.site-language select{width:auto;min-width:9rem}.site-language span{color:#155b43}body>.site-language{order:-1}body{display:flex;flex-direction:column;min-height:100vh}dialog[open] .voice-dock{position:sticky;bottom:0;margin:1rem 0 0 auto;width:max-content} @media(max-width:640px){.site-language{flex-wrap:wrap}.site-language select{flex:1;min-width:0}}
 img.brand-icon{background:none;border-radius:50%;padding:0}

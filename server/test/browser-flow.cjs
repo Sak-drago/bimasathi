@@ -86,8 +86,24 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   await page.evaluate(()=>window.BimaSathiVoice.speak());assert.ok(state.spoken.length);assert.ok(state.spoken.every(text=>!text.includes('PRIVATE-ID-SOURCE')));
   await page.evaluate(()=>window.BimaSathiI18n.setLanguage('ta'));state.delayTranslate=true;const speechCount=state.spoken.length;
   const request=page.waitForRequest(r=>r.url().endsWith('/localize'));await page.evaluate(()=>{window.pendingSpeech=window.BimaSathiVoice.speak('A cancellation example that needs translation.');});await request;
-  await page.locator('#voice-stop').click();await page.evaluate(()=>window.pendingSpeech);await page.waitForTimeout(300);assert.equal(state.spoken.length,speechCount);
+  // The helper starts folded; while audio plays a Stop button stays reachable in the corner.
+  assert.equal(await page.locator('#voice-panel').isHidden(),true,'Voice helper starts folded.');
+  await page.locator('#voice-quick-stop').click();await page.evaluate(()=>window.pendingSpeech);await page.waitForTimeout(300);assert.equal(state.spoken.length,speechCount);
+  state.delayTranslate=false;await page.evaluate(()=>window.BimaSathiI18n.setLanguage('en'));
+  // Opening a pop-up never starts speech by itself unless the person opted in.
+  let before=state.spoken.length;await page.evaluate(()=>{const d=document.createElement('dialog');d.id='qa-dialog';d.innerHTML='<button aria-label="Close">×</button><label>Farmer name<input name="name"></label><label><input type="checkbox" name="newCase">Separate case</label>';document.body.append(d);d.showModal();});
+  await page.waitForTimeout(300);assert.equal(state.spoken.length,before,'A pop-up must not be read aloud unasked.');
+  await page.evaluate(()=>document.getElementById('qa-dialog').close());
+  await page.locator('#voice-toggle').click();await page.locator('#voice-autoread').check();await page.locator('#voice-toggle').click();
+  await page.evaluate(()=>document.getElementById('qa-dialog').showModal());await page.waitForTimeout(300);
+  assert.equal(state.spoken.length,before+1);const read=state.spoken.at(-1);
+  assert.ok(!read.includes('×')&&!read.includes('newCase')&&/Farmer name\.\s*Separate case/.test(read),'Opted-in read is clean: '+read);
+  await page.evaluate(()=>document.getElementById('qa-dialog').close());
+  // A language the person picked survives the sign-in signal that carries the server's language.
+  await page.evaluate(()=>window.BimaSathiI18n.setLanguage('ta'));await page.evaluate(()=>window.dispatchEvent(new CustomEvent('bimasathi:ready',{detail:{language:'hi'}})));
+  await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>localStorage.getItem('bimasathi-language')),'ta');assert.equal(await page.locator('html').getAttribute('lang'),'ta');
   assert.deepEqual(errors,[]);console.log('PASS browser: private navigation, ambiguous-control choice, sensitive read-aloud filtering and cancellation during translation');
+  console.log('PASS browser: folded voice helper, no unprompted pop-up speech, clean opt-in reading, picked language kept');
   await context.close();
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -6,20 +6,33 @@
     let languages=[],lang=window.BimaSathiI18n?.language || (document.documentElement.lang==='hi'?'hi':'en');
     let speechGeneration=0,choices=[];
     const bar=document.createElement('section');bar.className='voice-dock';bar.hidden=true;bar.setAttribute('aria-label','Voice assistance / आवाज़ से सहायता');
-    bar.innerHTML='<div class="voice-tools"><button type="button" id="voice-record" class="primary">बोलें / Speak</button><button type="button" id="voice-read">सुनें / Read page</button><button type="button" id="voice-stop">आवाज़ रोकें / Stop audio</button><label class="voice-language-label">भाषा / Language<select id="voice-language" aria-label="Spoken language"></select></label></div><p id="voice-status" role="status" aria-live="polite">आवाज़ क्लाउड सेवा से समझी जाती है। / Voice uses an online service.</p><p id="voice-transcript" hidden></p>';
+    const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
+    bar.innerHTML='<div class="voice-head"><button type="button" id="voice-toggle" class="voice-toggle" aria-expanded="false" aria-controls="voice-panel"><span aria-hidden="true">🎤</span> <span>आवाज़ / Voice</span></button><button type="button" id="voice-quick-stop" class="voice-quick-stop" hidden>■ <span>रोकें / Stop</span></button></div><div id="voice-panel" class="voice-panel" hidden><div class="voice-tools"><button type="button" id="voice-record" class="primary">बोलें / Speak</button><button type="button" id="voice-read">सुनें / Read page</button><button type="button" id="voice-stop">आवाज़ रोकें / Stop audio</button><label class="voice-language-label">भाषा / Language<select id="voice-language" aria-label="Spoken language"></select></label><label class="voice-auto"><input type="checkbox" id="voice-autoread"> पॉप-अप पढ़कर सुनाएँ / Read pop-ups aloud</label></div><p id="voice-status" role="status" aria-live="polite">आवाज़ क्लाउड सेवा से समझी जाती है। / Voice uses an online service.</p><p id="voice-transcript" hidden></p></div>';
     document.body.append(bar);
-    const el=id=>document.getElementById(id),status=text=>{el('voice-status').textContent=text;};
-    function stopAudio(){speechGeneration++;window.BimaVoice?.stop();abort?.abort();if(player){player.pause();player=null;}if(url){URL.revokeObjectURL(url);url=null;}busy=false;}
+    const el=id=>bar.querySelector('#'+id),status=text=>{el('voice-status').textContent=text;};
+    function setOpen(open,{remember=true}={}){el('voice-panel').hidden=!open;el('voice-toggle').setAttribute('aria-expanded',String(open));bar.classList.toggle('open',open);if(remember)store.set('bimasathi-voice-open',open?'1':'0');}
+    function setBusy(value){busy=value;el('voice-quick-stop').hidden=!value||!el('voice-panel').hidden;}
+    setOpen(store.get('bimasathi-voice-open')==='1',{remember:false});el('voice-autoread').checked=store.get('bimasathi-voice-autoread')==='1';
+    el('voice-toggle').addEventListener('click',()=>{setOpen(el('voice-panel').hidden);setBusy(busy);});
+    el('voice-quick-stop').addEventListener('click',()=>stopAudio());
+    el('voice-autoread').addEventListener('change',()=>store.set('bimasathi-voice-autoread',el('voice-autoread').checked?'1':'0'));
+    bar.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('voice-panel').hidden){e.stopPropagation();setOpen(false);el('voice-toggle').focus();}});
+    function stopAudio(){speechGeneration++;window.BimaVoice?.stop();abort?.abort();if(player){player.pause();player=null;}if(url){URL.revokeObjectURL(url);url=null;}setBusy(false);}
     function visible(node){return node && !node.disabled && !node.closest('[hidden]') && node.getClientRects().length>0;}
     function root(){return document.querySelector('dialog[open]') || document.querySelector('#tab-content') || document.querySelector('#capture-workspace') || document.querySelector('main') || document.body;}
-    function readable(){const original=root(),node=original.cloneNode(true);for(const sensitive of node.querySelectorAll('[data-sensitive],.voice-dock,script,style'))sensitive.remove();let text=node.innerText || node.textContent || '';if(node.contains(bar))text=text.replace(bar.innerText,'');
+    function readable(){const original=root(),node=original.cloneNode(true);for(const sensitive of node.querySelectorAll('[data-sensitive],.voice-dock,script,style,[aria-hidden="true"],[hidden],select,option'))sensitive.remove();
+        // A detached clone has no layout, so innerText glues blocks together ("caseInternational number").
+        // Add a pause after each block-level item so speech reads them as separate sentences.
+        for(const block of node.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,label,button,a,summary,dt,dd,tr,td,th,div,section,article,legend,small,strong,span.pill'))block.append('\n');
+        let text=(node.textContent || '').split('\n').map(line=>line.replace(/\s+/g,' ').trim()).filter(line=>/[\p{L}\p{N}]/u.test(line)).join('.\n').replace(/([.!?।:])\./gu,'$1');
         const fields=[...original.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]),textarea,select')].filter(n=>visible(n)&&!n.closest('.voice-dock,[data-sensitive]'));
-        if(fields.length)text+='\n'+fields.map(n=>`${label(n)}: ${n.type==='checkbox'?(n.checked?'Yes':'No'):n.tagName==='SELECT'?n.selectedOptions[0]?.textContent:n.value || 'Not recorded'}`).join('\n');
+        const filled=fields.filter(n=>n.type==='checkbox'?n.checked:n.tagName==='SELECT'?Boolean(n.value):Boolean(n.value?.trim()));
+        if(filled.length)text+='.\n'+filled.map(n=>`${label(n)}: ${n.type==='checkbox'?(n.checked?'Yes':'No'):n.tagName==='SELECT'?n.selectedOptions[0]?.textContent:n.value}`).join('.\n');
         return text.replace(/\n{3,}/g,'\n\n').trim();}
     function release(){if(timer)clearTimeout(timer);if(stream)for(const track of stream.getTracks())track.stop();stream=null;recording=false;el('voice-record').textContent='बोलें / Speak';}
     async function json(route,body){const response=await fetch(`${base}/${route}`,{method:'POST',headers:{'Content-Type':'application/json','X-Bimasathi-Actor':document.body.dataset.mode || ''},body:JSON.stringify(body)});const data=await response.json().catch(()=>({error:'Request unavailable.'}));if(!response.ok)throw new Error(data.error);return data;}
     async function speak(text=readable(),repeat=false){
-        if(!ready||!text)return;stopAudio();lastText=text;busy=true;const version=speechGeneration;abort=new AbortController();status('आवाज़ तैयार हो रही है… / Preparing speech…');
+        if(!ready||!text)return;stopAudio();lastText=text;setBusy(true);const version=speechGeneration;abort=new AbortController();status('आवाज़ तैयार हो रही है… / Preparing speech…');
         try{for(const part of window.BimaVoice.chunks(text,10000)){
             const translated=window.BimaSathiI18n?await window.BimaSathiI18n.localize(part,base,{signal:abort.signal}):part;
             if(version!==speechGeneration)return;
@@ -27,10 +40,10 @@
             if(version!==speechGeneration)return;
             if(!ok){status('Spoken reply unavailable. Your details are unchanged.');return;}
         }status('फिर बोलने के लिए बोलें दबाएँ। / Press Speak for the next instruction.');
-        }catch(error){if(error.name!=='AbortError')status(error.message);}finally{if(version===speechGeneration)busy=false;}
+        }catch(error){if(error.name!=='AbortError')status(error.message);}finally{if(version===speechGeneration)setBusy(false);}
     }
     function normalized(text){return String(text).normalize('NFC').toLowerCase().replace(/[.!?।॥,:]/gu,' ').replace(/\s+/g,' ').trim();}
-    function baseLabel(node){return node.getAttribute('aria-label') || node.labels?.[0]?.childNodes[0]?.textContent?.trim() || node.textContent?.trim() || node.getAttribute('placeholder') || node.name || '';}
+    function baseLabel(node){return node.getAttribute('aria-label') || node.labels?.[0]?.childNodes[0]?.textContent?.trim() || node.labels?.[0]?.textContent?.trim() || node.textContent?.trim() || node.getAttribute('placeholder') || node.name || '';}
     function label(node){const raw=baseLabel(node);const row=node.closest('.row-card,.evidence-card,article,tr');const context=row?.querySelector('h3,strong,summary,code')?.textContent?.trim();return context && context!==raw?raw+' · '+context:raw;}
     function controls(){
         const modal=document.querySelector('dialog[open]'),selector='button,a[href],input:not([type=password]):not([type=file]):not([type=hidden]),textarea,select';
@@ -103,7 +116,7 @@
         if(recording){recorder.stop();return;}
         stopAudio();lastTarget=lastTarget?.isConnected?lastTarget:null;
         recorder=new window.BimaVoice.Recognition();recorder.endpoint=base+'/transcribe';recorder.lang=lang;
-        recorder.onstart=()=>{recording=true;el('voice-record').textContent='Finish speaking';status('Listening; press Finish speaking when done.');};
+        recorder.onstart=()=>{recording=true;if(el('voice-panel').hidden)setOpen(true,{remember:false});el('voice-record').textContent='Finish speaking';status('Listening; press Finish speaking when done.');};
         recorder.onresult=event=>{const text=event.results[0][0].transcript;status('Recording understood.');execute(text).catch(error=>status(error.message));};
         recorder.onerror=()=>status('Recording could not be understood. Please try again.');
         recorder.onend=()=>{recording=false;el('voice-record').textContent='Speak';};
@@ -122,13 +135,13 @@
         // into its top layer so a farmer can still record a spoken confirmation.
         if(modal&&bar.parentElement!==modal)modal.append(bar);
         else if(!modal&&bar.parentElement!==document.body)document.body.append(bar);
-        if(modal&&modal.dataset.voiceRead!=='true'){modal.dataset.voiceRead='true';speak(readable());}
+        if(modal&&modal.dataset.voiceRead!=='true'){modal.dataset.voiceRead='true';if(el('voice-autoread').checked)speak(readable());}
         for(const closed of document.querySelectorAll('dialog:not([open])'))delete closed.dataset.voiceRead;
     });observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
     let initVersion=0;
     async function init(route='/api/voice',preferred){
         const version=++initVersion;const response=await fetch(`${route}/capabilities`);if(version!==initVersion)return;base=route;if(!response.ok)return;const c=await response.json();ready=c.transcription||c.speechOutput;bar.hidden=!ready;languages=c.languages;
-        if(window.BimaSathiI18n){await window.BimaSathiI18n.ready;if(preferred)await window.BimaSathiI18n.setLanguage(preferred,{persist:true,userSelected:false});lang=window.BimaSathiI18n.language;}else if(languages.some(l=>l.id===preferred))lang=preferred;
+        if(window.BimaSathiI18n){await window.BimaSathiI18n.ready;if(preferred&&!window.BimaSathiI18n.hasPreference)await window.BimaSathiI18n.setLanguage(preferred,{persist:false,userSelected:false});lang=window.BimaSathiI18n.language;}else if(languages.some(l=>l.id===preferred))lang=preferred;
         el('voice-language').replaceChildren(...languages.map(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.name;o.dataset.i18nRaw='true';return o;}));el('voice-language').value=lang;
         el('voice-record').disabled=!c.transcription;el('voice-read').disabled=!c.speechOutput;
         for(const button of document.querySelectorAll('.voice-pending')){button.disabled=!c.transcription;button.title='Speak / बोलें';button.setAttribute('aria-label','Speak / बोलें');if(!button.dataset.voiceWired){button.dataset.voiceWired='true';button.addEventListener('click',()=>toggleRecording().catch(error=>status(error.message)));}}
