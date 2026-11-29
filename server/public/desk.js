@@ -128,21 +128,22 @@
       const li = document.createElement('li'); li.className = 'item' + (r.ref === justAdded ? ' new' : '');
       const left = document.createElement('div');
       left.className = 'left ' + (r.hoursLeft == null || r.hoursLeft < 0 ? 'passed' : r.hoursLeft < 24 ? 'urgent' : r.hoursLeft < 48 ? 'soon' : '');
-      if (r.hoursLeft != null && r.hoursLeft >= 0) { const b = document.createElement('b'); b.textContent = r.hoursLeft; const s = document.createElement('small'); s.textContent = t('desk_hours', { h: '' }).trim(); left.append(b, s); }
+      if (r.hoursLeft != null && r.hoursLeft >= 0) { const b = document.createElement('b'); b.textContent = (r.hoursEstimated ? '~' : '') + r.hoursLeft; if (r.hoursEstimated) left.title = t('deadlineUnknown'); const s = document.createElement('small'); s.textContent = t('desk_hours', { h: '' }).trim(); left.append(b, s); }
       else { const s = document.createElement('small'); s.textContent = leftText(r); left.append(s); }
       const body = document.createElement('div');
       const h = document.createElement('h3'); h.textContent = `${r.farmerName || t('desk_viaChat')} · ${r.village || '—'}`;
       const p = document.createElement('p');
       const bits = [r.crop && `${lex.cropIcons[r.crop] || ''} ${(L.text[lang]['crop_'+r.crop] || r.crop)}`, r.cause && (L.text[lang]['cause_'+r.cause] || r.cause),
         r.areaAcres != null && `${r.areaAcres} ${t('u_acre')}${r.areaSaid && !/acre/.test(r.areaSaid) ? ` (${r.areaSaid.replace(/[a-z]+$/, u => L.text[lang]['u_' + u] || u)})` : ''}`, r.damagePct != null && `${r.damagePct}%`,
-        r.lossAt && new Date(r.lossAt).toLocaleString(code(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean);
+        // Date-only losses arrive as midnight: show the day, not a made-up '12:00 am'.
+        r.lossAt && new Date(r.lossAt).toLocaleString(code(), /T00:00(:00)?/.test(r.lossAt) ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean);
       p.textContent = bits.join(' · ');
       const tags = document.createElement('div'); tags.className = 'tags';
       for (const [cls, text] of [[r.source, t('desk_src_' + r.source)], ['', r.ref], ['', r.phone], ['', r.photos ? t('desk_photos', { n: r.photos }) : '']]) {
         if (!text) continue; const s = document.createElement('span'); s.className = 'tag ' + cls; s.textContent = text; tags.append(s);
       }
       body.append(h, p, tags); li.append(left, body);
-      const open=document.createElement('a');open.href='/operator.html?case='+encodeURIComponent(r.ref);open.textContent=t('openCase');body.append(open);
+      const open=document.createElement('a');open.href='/operator.html?case='+encodeURIComponent(r.ref);open.textContent=t('openCase');open.className='open-case';body.append(open);
       li.setAttribute('aria-label', `${leftText(r)}. ${h.textContent}. ${p.textContent}`);
       list.append(li);
     }

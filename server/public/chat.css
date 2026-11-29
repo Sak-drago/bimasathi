@@ -122,3 +122,5 @@ img.start-logo { width: 96px; height: 96px; border-radius: 50%; background: none
   .pill-btn { width: 48px; padding: 0; justify-content: center; font-size: 1.1rem; }
   .pill-btn [data-t] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+.deadline:has(.deadline-note) { flex-direction: column; gap: 2px; text-align: center; }
+.deadline-note { display: block; font-weight: 400; font-size: .78rem; opacity: .85; }

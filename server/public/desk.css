@@ -79,3 +79,4 @@ h2 { font-size: 1.3rem; margin: 0; }
 @media (max-width: 900px) { .desk { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
 @media (max-width: 520px) { .report { grid-template-columns: 1fr; } .entry, .queue { padding: 16px; } .item { grid-template-columns: 78px 1fr; } }
 @media (prefers-reduced-motion: reduce) { .mic.on, .item.new { animation: none; } .report input, .report select { transition: none; } }
+.open-case { display: inline-block; margin-top: 4px; padding: 6px 0; color: #0b5c44; font-weight: 700; }

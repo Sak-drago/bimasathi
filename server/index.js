@@ -103,6 +103,7 @@ async function main() {
     if (config.demoMode) console.log('Demo mode: OPERATOR_PASSWORD not set, using the demo operator password shown on the login page.');
     const pool = createDatabase(config.databaseUrl);
     await migrate(pool);
+    if (config.demoMode) { const n = await require('./voice-desk').seedDemo(pool, config); if (n) console.log(`Demo mode: ${n} labelled sample farmers are in the operator queue.`); }
     await fs.mkdir(config.dataDir, { recursive: true });
     const stopWorker = startWorker(pool, config);
     const app = createApp(pool, config);

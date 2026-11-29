@@ -176,12 +176,20 @@
 
   // ---------- Verified-rule deadline, when one has been recorded ----------
   let spokeDeadline = false;
-  function hoursLeft() { return S.verifiedDeadline ? Math.floor((new Date(S.verifiedDeadline).getTime()-Date.now()) / HOUR) : null; }
+  // Verified rule when the case has one; otherwise an ESTIMATE from the 72-hour PMFBY rule, counted from the
+  // start of the loss day when the time is unknown (the cautious end), and always labelled as an estimate.
+  const estimated = () => !S.verifiedDeadline && S.claim.date?.ms != null;
+  function hoursLeft() {
+    if (S.verifiedDeadline) return Math.floor((new Date(S.verifiedDeadline).getTime()-Date.now()) / HOUR);
+    return S.claim.date?.ms != null ? Math.floor((S.claim.date.ms + 72 * HOUR - Date.now()) / HOUR) : null;
+  }
   function renderDeadline() {
     const h = hoursLeft(), bar = $('deadline');
     if (h === null || S.stage === 'menu' && !S.claim.date) { bar.hidden = true; return; }
     bar.hidden = false; bar.classList.toggle('urgent', h < 24);
-    bar.textContent = h > 0 ? `⏳ ${t('hoursShort', { h })}` : t('deadlineUnknown');
+    const est = estimated();
+    bar.replaceChildren(h > 0 ? `⏳ ${est ? '~' : ''}${t('hoursShort', { h })}` : t(est ? 'deadlinePassed' : 'deadlineUnknown'));
+    if (est) { const note = document.createElement('small'); note.className = 'deadline-note'; note.textContent = t('deadlineUnknown'); bar.append(note); }
   }
   setInterval(renderDeadline, 60000);
 
@@ -203,7 +211,7 @@
     clearChips(); save(); renderDeadline();
     if (S.claim.date && !spokeDeadline && hoursLeft()!==null) {
       spokeDeadline = true; const h = hoursLeft();
-      const line = h > 0 ? t('hoursLeft', { h }) : t('deadlinePassed'); bot(line); await say(line);
+      const line = (h > 0 ? t('hoursLeft', { h }) : t('deadlinePassed')) + (estimated() ? ' ' + t('deadlineUnknown') : ''); bot(line); await say(line);
     }
     if (S.pendingArea) {
       S.stage = 'convert';
