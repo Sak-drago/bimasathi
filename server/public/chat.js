@@ -23,8 +23,8 @@
   function defaultLang() {
     const saved = safe(() => localStorage.getItem(K.lang), null);
     if (L.text[saved]) return saved;
-    for (const l of navigator.languages || []) { const b = l.slice(0, 2) === 'or' ? 'od' : l.slice(0, 2); if (L.text[b] && b !== 'en') return b; }
-    return 'hi';
+    const shared = window.BimaLanguage?.value;
+    return L.text[shared] ? shared : 'hi';
   }
   let lang = defaultLang();
   const t = (key, vars = {}) => (L.text[lang][key] ?? L.text.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
@@ -74,7 +74,12 @@
       if (r.isFinal) { final = r[0].transcript.trim(); conf = r[0].confidence; }
     };
     rec.onerror = e => {
-      handsFree = false; syncHands(); waiting=false; bot(t('notHeard')+' '+t(e.error==='not-allowed'?'micUnsupported':'needsAttention'), { speak: false });
+      // We cancelled listening ourselves (e.g. to speak): nothing went wrong, say nothing.
+      if (e.error === 'aborted') return;
+      handsFree = false; syncHands(); waiting=false;
+      // Nothing is being saved here, so never show the saving-failed line for a mic hiccup.
+      const blocked = ['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error);
+      bot(blocked ? t('micUnsupported') : t('notHeard'), { speak: false });
     };
     rec.onend = () => {
       listening = false; setStatus();
@@ -137,6 +142,8 @@
       b.addEventListener('click', () => { stopListening(); hush(); box.replaceChildren(); me(c.label); c.run(); });
       box.append(b);
     }
+    // The chip tray shrinks the conversation; keep the latest message in view.
+    const log = $('log'); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
   }
   const clearChips = () => $('chips').replaceChildren();
 
@@ -308,7 +315,7 @@
       const body=toServer(confirmed),result=await window.BimaChat.send(body,S.draftId);
       if(result.caseId){S.caseId=result.caseId;S.received=true;if(result.version)S.version=result.version;}
       if(result.state==='received'){
-        S.stage='done';store.del(K.draft);const line=t('received',{ref:result.caseId});bot(line);receiptActions(result.caseId);await turn(line,{listenAfter:false});
+        S.stage='done';store.del(K.draft);const line=t('received',{ref:result.caseId});if(firstReceipt(body.requestId))bot(line);receiptActions(result.caseId);await turn(line,{listenAfter:false});
       }else{save();const key=result.state==='attachments_pending'?'attachmentsPending':result.state==='needs_attention'?'needsAttention':'queued';const line=t(key,{ref:result.caseId || ''});bot(line);chips([{label:t('retry'),run:async()=>{await flushPending();await resumeSaved();}},{label:t('menuHelp'),run:help}]);await turn(line,{listenAfter:false});}
     }catch{save();bot(t('needsAttention'));await turn(t('needsAttention'),{listenAfter:false});}
     finally{saving=false;}
@@ -413,11 +420,14 @@
       case 'collect': {
         const named=U.fieldNamed(text,lex);
         const found = U.parse(text, { lex, lang, field: S.field });
-        if(named&&named!==S.field){if(found[named]){apply({[named]:found[named]});return next();}return askField(named);}
-        if (found[S.field] != null || (S.field === 'area' && S.pendingArea == null && found.area)) {
-          const only = Object.fromEntries(Object.entries(found).filter(([f]) => f === S.field || S.claim[f] == null));
-          apply(only); S.fails = 0; return next();
+        // A full sentence ("hail on my wheat, 2 acres, half gone, village Rampur") fills every field it names,
+        // even when one of them is called out by name. Never keep one field and drop the rest.
+        const fillsCurrent = found[S.field] != null || (S.field === 'area' && S.pendingArea == null && found.area);
+        if (fillsCurrent || Object.keys(found).length > 1) {
+          const only = Object.fromEntries(Object.entries(found).filter(([f]) => f === S.field || f === named || S.claim[f] == null));
+          if (Object.keys(only).length) { apply(only); S.fails = 0; return next(); }
         }
+        if(named&&named!==S.field){if(found[named]){apply({[named]:found[named]});return next();}return askField(named);}
         return interpret(text);
       }
       case 'convert': case 'confirm': case 'photos': case 'rej-photo': case 'rej-send': case 'late-confirm': {
@@ -511,7 +521,9 @@
   }
   $('start-btn').addEventListener('click', start);
   window.addEventListener('bimasathi:language',e=>{if(e.detail.language!==lang)setLang(e.detail.language,{persist:false});});
-  window.addEventListener('bimasathi:receipt',e=>{if(e.detail.state==='received'){const line=t('received',{ref:e.detail.caseId});bot(line);if(e.detail.requestId===S.requestId){S.caseId=e.detail.caseId;S.received=true;S.stage='done';store.del(K.draft);receiptActions(e.detail.caseId);}}});
+  // The direct save and the background queue can both report the same receipt: announce it once.
+  const announced=new Set();function firstReceipt(id){if(!id)return true;if(announced.has(id))return false;announced.add(id);return true;}
+  window.addEventListener('bimasathi:receipt',e=>{if(e.detail.state==='received'){const line=t('received',{ref:e.detail.caseId});if(firstReceipt(e.detail.requestId))bot(line);if(e.detail.requestId===S.requestId){S.caseId=e.detail.caseId;S.received=true;S.stage='done';store.del(K.draft);receiptActions(e.detail.caseId);}}});
   function chooseLanguage(){S.stage='language';chips(Object.entries(L.names).map(([id,name])=>({label:name,run:()=>setLang(id)})));bot(t('languagePrompt'));return turn(t('languagePrompt'));}
   translateStatic(); syncHands(); renderDeadline();
   $('start-btn').focus();

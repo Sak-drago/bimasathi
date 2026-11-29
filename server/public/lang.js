@@ -700,7 +700,7 @@ window.BIMA_LANG = {
       convertConfirm: '{n} {unit} is about {acres} acres. Is that right?',
       photoAsk: 'Now I need two photos of your field. The camera will guide you by voice.',
       photoBtn: 'Open camera', photoSkip: 'Skip photos for now', photoDone: 'Photos received.',
-      readback: 'Your report: {crop} crop, damaged by {cause} on {date}. {area} acres, {damage} damaged, village {village}. Is this correct?',
+      readback: 'Your report: {crop} crop, damaged by {cause} on {date}. {area} acres. Damage: {damage}. Village {village}. Is this correct?',
       yes: 'Yes', no: 'No',
       whatWrong: 'What is wrong? Say crop, cause, date, area, damage or village.',
       fixed: 'Changed.',
@@ -1249,7 +1249,7 @@ window.BIMA_LANG.lexicon = {
   },
   // damage words -> percent
   damage: {
-    100: ['poori', 'puri', 'poora', 'pura', 'saari', 'sari', 'sab', 'full', 'total', 'complete', 'whole', 'पूरी', 'पूरा', 'सारी', 'सारा', 'सब', 'पूर्ण', 'संपूर्ण', 'सगळ', 'ਪੂਰੀ', 'ਪੂਰਾ', 'ਸਾਰੀ', 'ਸਾਰਾ', 'পুরো', 'সম্পূর্ণ', 'সব', 'આખો', 'આખું', 'આખી', 'બધો', 'ಪೂರ್ತಿ', 'ಸಂಪೂರ್ಣ', 'முழு', 'మొత్తం', 'పూర్తి', 'മുഴുവ', 'പൂർണ', 'ପୂରା', 'ସମ୍ପୂର୍ଣ୍ଣ'],
+    100: ['poori', 'puri', 'poora', 'pura', 'saari', 'sari', 'sab', 'full', 'fully', 'total', 'totally', 'complete', 'completely', 'entirely', 'whole', 'पूरी', 'पूरा', 'सारी', 'सारा', 'सब', 'पूर्ण', 'संपूर्ण', 'सगळ', 'ਪੂਰੀ', 'ਪੂਰਾ', 'ਸਾਰੀ', 'ਸਾਰਾ', 'পুরো', 'সম্পূর্ণ', 'সব', 'આખો', 'આખું', 'આખી', 'બધો', 'ಪೂರ್ತಿ', 'ಸಂಪೂರ್ಣ', 'முழு', 'మొత్తం', 'పూర్తి', 'മുഴുവ', 'പൂർണ', 'ପୂରା', 'ସମ୍ପୂର୍ଣ୍ଣ'],
     75: ['teen chauthai', 'तीन चौथाई', 'पाऊण', 'ਤਿੰਨ ਚੌਥਾਈ', 'তিন চতুর্থাংশ', 'પોણ', 'ಮುಕ್ಕಾಲು', 'முக்கால்', 'ముప్పావు', 'മുക്കാൽ', 'ତିନି ଚତୁର୍ଥାଂଶ', 'three quarter'],
     25: ['chauthai', 'चौथाई', 'पाव', 'ਚੌਥਾਈ', 'চতুর্থাংশ', 'પા ભાગ', 'ಕಾಲು', 'கால் பங்கு', 'పావు', 'കാൽ ഭാഗം', 'ଚାରି ଭାଗରୁ', 'quarter'],
     50: ['aadha', 'aadhi', 'adha', 'adhi', 'half', 'आधा', 'आधी', 'आधे', 'अर्धा', 'अर्धे', 'अर्धी', 'ਅੱਧਾ', 'ਅੱਧੀ', 'ਅੱਧੇ', 'অর্ধেক', 'আধা', 'અડધ', 'ಅರ್ಧ', 'பாதி', 'సగం', 'പകുതി', 'ଅଧା']

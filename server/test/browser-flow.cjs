@@ -56,6 +56,15 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   await clickKey('photoSkip');state.failReports=true;await say('yes');await page.waitForFunction(()=>document.querySelector('#log').innerText.includes('Waiting to send.'));
   const size=state.reports.size;state.failReports=false;await say('retry');await page.waitForTimeout(100);assert.equal(state.reports.size,size+1);
   console.log('PASS browser: failed report stays queued and retries without a false success');
+  // Regression (/qa 2026-11-29): tapping Report then saying everything at once must fill all fields,
+  // not keep only the field that was named ("village") and ask for the crop again.
+  const receipts=()=>page.locator('#log .msg',{hasText:'not an official submission'}).count();const receiptsBefore=await receipts();
+  await clickKey('menuReport');await say('yesterday hail destroyed my wheat, 2 acres, about half gone, village Synthetic');
+  await page.waitForFunction(()=>document.querySelector('#chips').innerText.includes('Skip'));
+  assert.doesNotMatch(await page.locator('#log .msg').last().innerText(),/Which crop/);
+  await clickKey('photoSkip');await say('yes');await page.waitForFunction(n=>document.querySelector('#log').innerText.split('not an official submission').length-1>n,receiptsBefore);
+  await page.waitForTimeout(300);assert.equal(await receipts(),receiptsBefore+1,'Each receipt is announced once.');
+  console.log('PASS browser: one-sentence report after tapping Report, single receipt');
   await clickKey('menuReport');await say('wheat');await say('hail');
   await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   await context.setOffline(true);await page.reload();await page.locator('#start-btn').click();
