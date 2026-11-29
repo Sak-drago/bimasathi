@@ -50,6 +50,8 @@ test('complete cross-channel workspace: confirmations, consent, drafts, official
     await assert.rejects(ws.bundle(pool,root,id),/not assigned or consented/);
     const rootConsent=await act(farmer,'consent',{kind:'operator',grantee:root.id,scopes:['read','edit','evidence','tasks','documents','manage'],days:7});
     await act(farmer,'consent_decide',{id:rootConsent.consentId,state:'approved'});
+    // Farmer-only changes are refused at preview, so no review dialog promises a save that confirm would reject.
+    await assert.rejects(transaction(pool,c=>ws.preview(c,root,id,'preferences',{weather:true})),/farmer must approve/);
     await assert.rejects(ws.bundle(pool,helper,id),/not assigned or consented/);
     await assert.rejects(ws.bundle(pool,staff,id),/not assigned or consented/);
     const c=await ws.getCase(pool,id);

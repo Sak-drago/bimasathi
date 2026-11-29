@@ -5,6 +5,11 @@
 // Rejected claims (photo fix or late-reporting appeal) live inside the same chat.
 // Words come from lang.js/flow-copy.js. Speech uses server-side Sarvam.
 (() => {
+  // Existing quick reports and appeal links keep their offline workflow.
+  const quick=new URLSearchParams(location.search).get('quick')==='1';
+  let savedQuick=false;
+  try{savedQuick=Boolean(localStorage.getItem('bimasathi-chat-draft') || localStorage.getItem('bimasathi-chat-pending'));}catch{}
+  if(!quick&&!location.hash&&!savedQuick){location.replace('/claim.html');return;}
   const L = window.BIMA_LANG, U = window.BimaUnderstand, lex = L.lexicon;
   const $ = id => document.getElementById(id);
   const safe = (fn, fb) => { try { return fn(); } catch { return fb; } };
@@ -23,8 +28,8 @@
   function defaultLang() {
     const saved = safe(() => localStorage.getItem(K.lang), null);
     if (L.text[saved]) return saved;
-    for (const l of navigator.languages || []) { const b = l.slice(0, 2) === 'or' ? 'od' : l.slice(0, 2); if (L.text[b] && b !== 'en') return b; }
-    return 'hi';
+    const shared = window.BimaLanguage?.value;
+    return L.text[shared] ? shared : 'hi';
   }
   let lang = defaultLang();
   const t = (key, vars = {}) => (L.text[lang][key] ?? L.text.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
@@ -74,7 +79,12 @@
       if (r.isFinal) { final = r[0].transcript.trim(); conf = r[0].confidence; }
     };
     rec.onerror = e => {
-      handsFree = false; syncHands(); waiting=false; bot(t('notHeard')+' '+t(e.error==='not-allowed'?'micUnsupported':'needsAttention'), { speak: false });
+      // We cancelled listening ourselves (e.g. to speak): nothing went wrong, say nothing.
+      if (e.error === 'aborted') return;
+      handsFree = false; syncHands(); waiting=false;
+      // Nothing is being saved here, so never show the saving-failed line for a mic hiccup.
+      const blocked = ['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error);
+      bot(blocked ? t('micUnsupported') : t('notHeard'), { speak: false });
     };
     rec.onend = () => {
       listening = false; setStatus();
@@ -137,6 +147,8 @@
       b.addEventListener('click', () => { stopListening(); hush(); box.replaceChildren(); me(c.label); c.run(); });
       box.append(b);
     }
+    // The chip tray shrinks the conversation; keep the latest message in view.
+    const log = $('log'); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
   }
   const clearChips = () => $('chips').replaceChildren();
 
@@ -169,12 +181,20 @@
 
   // ---------- Verified-rule deadline, when one has been recorded ----------
   let spokeDeadline = false;
-  function hoursLeft() { return S.verifiedDeadline ? Math.floor((new Date(S.verifiedDeadline).getTime()-Date.now()) / HOUR) : null; }
+  // Verified rule when the case has one; otherwise an ESTIMATE from the 72-hour PMFBY rule, counted from the
+  // start of the loss day when the time is unknown (the cautious end), and always labelled as an estimate.
+  const estimated = () => !S.verifiedDeadline && S.claim.date?.ms != null;
+  function hoursLeft() {
+    if (S.verifiedDeadline) return Math.floor((new Date(S.verifiedDeadline).getTime()-Date.now()) / HOUR);
+    return S.claim.date?.ms != null ? Math.floor((S.claim.date.ms + 72 * HOUR - Date.now()) / HOUR) : null;
+  }
   function renderDeadline() {
     const h = hoursLeft(), bar = $('deadline');
     if (h === null || S.stage === 'menu' && !S.claim.date) { bar.hidden = true; return; }
     bar.hidden = false; bar.classList.toggle('urgent', h < 24);
-    bar.textContent = h > 0 ? `⏳ ${t('hoursShort', { h })}` : t('deadlineUnknown');
+    const est = estimated();
+    bar.replaceChildren(h > 0 ? `⏳ ${est ? '~' : ''}${t('hoursShort', { h })}` : t(est ? 'deadlinePassed' : 'deadlineUnknown'));
+    if (est) { const note = document.createElement('small'); note.className = 'deadline-note'; note.textContent = t('deadlineUnknown'); bar.append(note); }
   }
   setInterval(renderDeadline, 60000);
 
@@ -196,7 +216,7 @@
     clearChips(); save(); renderDeadline();
     if (S.claim.date && !spokeDeadline && hoursLeft()!==null) {
       spokeDeadline = true; const h = hoursLeft();
-      const line = h > 0 ? t('hoursLeft', { h }) : t('deadlinePassed'); bot(line); await say(line);
+      const line = (h > 0 ? t('hoursLeft', { h }) : t('deadlinePassed')) + (estimated() ? ' ' + t('deadlineUnknown') : ''); bot(line); await say(line);
     }
     if (S.pendingArea) {
       S.stage = 'convert';
@@ -308,12 +328,12 @@
       const body=toServer(confirmed),result=await window.BimaChat.send(body,S.draftId);
       if(result.caseId){S.caseId=result.caseId;S.received=true;if(result.version)S.version=result.version;}
       if(result.state==='received'){
-        S.stage='done';store.del(K.draft);const line=t('received',{ref:result.caseId});bot(line);receiptActions(result.caseId);await turn(line,{listenAfter:false});
+        S.stage='done';store.del(K.draft);const line=t('received',{ref:result.caseId});if(firstReceipt(body.requestId))bot(line);receiptActions(result.caseId);await turn(line,{listenAfter:false});
       }else{save();const key=result.state==='attachments_pending'?'attachmentsPending':result.state==='needs_attention'?'needsAttention':'queued';const line=t(key,{ref:result.caseId || ''});bot(line);chips([{label:t('retry'),run:async()=>{await flushPending();await resumeSaved();}},{label:t('menuHelp'),run:help}]);await turn(line,{listenAfter:false});}
     }catch{save();bot(t('needsAttention'));await turn(t('needsAttention'),{listenAfter:false});}
     finally{saving=false;}
   }
-  function receiptActions(id){chips([{label:t('openCase'),run:()=>location.assign('/farmer.html?case='+encodeURIComponent(id))},{label:t('connectWhatsApp'),run:()=>connectCase(id)},{label:t('proofs'),run:addProof},...menuChips()]);}
+  function receiptActions(id){chips([{label:t('openCase'),run:()=>location.assign('/farmer.html?case='+encodeURIComponent(id))},{label:t('connectWhatsApp'),run:()=>connectCase(id)},{label:t('proofs'),run:addProof},...menuChips().filter(c=>c.label!==t('proofs'))]);}
   async function connectCase(id){try{const result=await window.BimaChat.request(`/api/chat-reports/${id}/connect`,{});if(result.url){const a=document.createElement('a');a.href=result.url;a.textContent=t('connectWhatsApp');bubble('bot',a);await turn(t('connectWhatsApp'),{listenAfter:false});}else receiptActions(id);}catch{bot(t('needsAttention'));}}
   async function addProof(){
     const purposes=['crop_photo','identity','crop_proof','land_record','policy','receipt'];
@@ -328,7 +348,8 @@
   async function startRejected(){
     stopListening();S.stage='menu';save();
     try{const {cases}=await window.BimaChat.request('/api/chat-reports');const rejected=cases.filter(c=>c.status==='Rejected');
-      if(!rejected.length){bot(t('noCases'));return turn(t('noCases'),{listenAfter:false});}
+      // No rejected case on this phone yet: never a dead end. Offer the menu (add the rejection letter as proof, report, help).
+      if(!rejected.length){bot(t('noCases'));chips(menuChips().filter(c=>c.run!==startRejected));return turn(t('noCases'),{listenAfter:false});}
       chips(rejected.map(c=>({label:`${c.id} · ${c.fields.crop || ''}`,run:()=>location.assign('/farmer.html?case='+encodeURIComponent(c.id)+'&tab=appeals')})));
     }catch{bot(t('needsAttention'));}
   }
@@ -413,11 +434,14 @@
       case 'collect': {
         const named=U.fieldNamed(text,lex);
         const found = U.parse(text, { lex, lang, field: S.field });
-        if(named&&named!==S.field){if(found[named]){apply({[named]:found[named]});return next();}return askField(named);}
-        if (found[S.field] != null || (S.field === 'area' && S.pendingArea == null && found.area)) {
-          const only = Object.fromEntries(Object.entries(found).filter(([f]) => f === S.field || S.claim[f] == null));
-          apply(only); S.fails = 0; return next();
+        // A full sentence ("hail on my wheat, 2 acres, half gone, village Rampur") fills every field it names,
+        // even when one of them is called out by name. Never keep one field and drop the rest.
+        const fillsCurrent = found[S.field] != null || (S.field === 'area' && S.pendingArea == null && found.area);
+        if (fillsCurrent || Object.keys(found).length > 1) {
+          const only = Object.fromEntries(Object.entries(found).filter(([f]) => f === S.field || f === named || S.claim[f] == null));
+          if (Object.keys(only).length) { apply(only); S.fails = 0; return next(); }
         }
+        if(named&&named!==S.field){if(found[named]){apply({[named]:found[named]});return next();}return askField(named);}
         return interpret(text);
       }
       case 'convert': case 'confirm': case 'photos': case 'rej-photo': case 'rej-send': case 'late-confirm': {
@@ -511,7 +535,9 @@
   }
   $('start-btn').addEventListener('click', start);
   window.addEventListener('bimasathi:language',e=>{if(e.detail.language!==lang)setLang(e.detail.language,{persist:false});});
-  window.addEventListener('bimasathi:receipt',e=>{if(e.detail.state==='received'){const line=t('received',{ref:e.detail.caseId});bot(line);if(e.detail.requestId===S.requestId){S.caseId=e.detail.caseId;S.received=true;S.stage='done';store.del(K.draft);receiptActions(e.detail.caseId);}}});
+  // The direct save and the background queue can both report the same receipt: announce it once.
+  const announced=new Set();function firstReceipt(id){if(!id)return true;if(announced.has(id))return false;announced.add(id);return true;}
+  window.addEventListener('bimasathi:receipt',e=>{if(e.detail.state==='received'){const line=t('received',{ref:e.detail.caseId});if(firstReceipt(e.detail.requestId))bot(line);if(e.detail.requestId===S.requestId){S.caseId=e.detail.caseId;S.received=true;S.stage='done';store.del(K.draft);receiptActions(e.detail.caseId);}}});
   function chooseLanguage(){S.stage='language';chips(Object.entries(L.names).map(([id,name])=>({label:name,run:()=>setLang(id)})));bot(t('languagePrompt'));return turn(t('languagePrompt'));}
   translateStatic(); syncHands(); renderDeadline();
   $('start-btn').focus();

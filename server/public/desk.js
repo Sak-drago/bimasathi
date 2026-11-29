@@ -14,6 +14,7 @@
   const F = name => form.elements[name];
   const FIELDS = ['farmerName', 'phone', 'crop', 'cause', 'lossAt', 'areaAcres', 'damagePct', 'village'];
   const LABEL = { farmerName: 'desk_fName', phone: 'desk_fPhone', crop: 'desk_fCrop', cause: 'desk_fCause', lossAt: 'desk_fDate', areaAcres: 'desk_fArea', damagePct: 'desk_fDamage', village: 'desk_fVillage' };
+  let selectedField;
 
   // ---------- words on screen ----------
   function fillSelect(sel, keys, prefix) {
@@ -61,10 +62,15 @@
     const chosen=window.BimaLanguage.resolve(text);if(chosen){window.BimaLanguage.set(chosen);return;}
     if(/^(?:slower|speak slowly|धीरे बोलो)$/iu.test(text)){window.BimaVoice.setSpeed(.75);return readList();}
     const toks = U.tokens(text);
-    if(text===t('desk_save'))return save();if(text===t('desk_clear'))return clear(true);if(text===t('desk_readList'))return readList();
+    if(text===t('desk_save'))return save();if(text===t('desk_clear'))return clearField();if(text===t('desk_readList'))return readList();
+    const namedClear=text.match(/^(?:clear|empty)\s+(.+?)[.!?]?$/iu);
+    if(namedClear){
+      const name=FIELDS.find(key=>[t(LABEL[key]),L.text.en[LABEL[key]],key].some(label=>label?.toLowerCase()===namedClear[1].toLowerCase()));
+      if(name || /^(?:field|this field)$/iu.test(namedClear[1]))return clearField(name);
+    }
     const has = words => toks.some(tok => words.some(w => tok === w || (!/^[\x00-\x7F]+$/.test(w) && tok.startsWith(w))));
     if (toks.length <= 3 && has(lex.saveWords)) return save();
-    if (toks.length <= 3 && has(lex.clearWords)) return clear(true);
+    if (toks.length <= 3 && has(lex.clearWords)) return clearField();
     if (toks.length <= 4 && U.navTarget(text, lex) === 'read') return readList();
     if (toks.length <= 3 && U.answer(text, lex) === 'yes' && !missing().some(n => ['crop', 'lossAt', 'village'].includes(n))) return save();
 
@@ -106,16 +112,28 @@
       const r = await fetch('/api/desk/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || r.status);
-      clear(false); justAdded = d.ref;
+      resetAfterSave(); justAdded = d.ref;
       const line = t(d.pendingConsent?'consentPending':'received', { ref: d.ref }); status(line);
       await load();
       return say(line);
     } catch (e) { const line = t('desk_saveFailed', { why: e.message }); status(line, true); return say(line); }
   }
-  function clear(announce) {
+  function resetAfterSave() {
     requestId=crypto.randomUUID();form.reset(); delete form.dataset.areaSaid; $('area-note').hidden = true; $('heard').hidden = true;
     for (const el of form.querySelectorAll('.filled')) el.classList.remove('filled');
-    if (announce) { status(''); $('mic').focus(); }
+    selectedField=undefined;
+  }
+  function clearField(name=selectedField) {
+    if(!FIELDS.includes(name)){
+      status(lang==='hi'?'खाली करने के लिए पहले कोई फ़ील्ड चुनें।':'Select a field to clear.',true);
+      F(FIELDS[0]).focus();
+      return;
+    }
+    const field=F(name);
+    field.value='';field.classList.remove('filled');
+    if(name==='areaAcres'){delete form.dataset.areaSaid;$('area-note').hidden=true;}
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    field.focus();status(`${t(LABEL[name])} · ${t('desk_clear')}`);
   }
 
   // ---------- queue ----------
@@ -128,21 +146,22 @@
       const li = document.createElement('li'); li.className = 'item' + (r.ref === justAdded ? ' new' : '');
       const left = document.createElement('div');
       left.className = 'left ' + (r.hoursLeft == null || r.hoursLeft < 0 ? 'passed' : r.hoursLeft < 24 ? 'urgent' : r.hoursLeft < 48 ? 'soon' : '');
-      if (r.hoursLeft != null && r.hoursLeft >= 0) { const b = document.createElement('b'); b.textContent = r.hoursLeft; const s = document.createElement('small'); s.textContent = t('desk_hours', { h: '' }).trim(); left.append(b, s); }
+      if (r.hoursLeft != null && r.hoursLeft >= 0) { const b = document.createElement('b'); b.textContent = (r.hoursEstimated ? '~' : '') + r.hoursLeft; if (r.hoursEstimated) left.title = t('deadlineUnknown'); const s = document.createElement('small'); s.textContent = t('desk_hours', { h: '' }).trim(); left.append(b, s); }
       else { const s = document.createElement('small'); s.textContent = leftText(r); left.append(s); }
       const body = document.createElement('div');
       const h = document.createElement('h3'); h.textContent = `${r.farmerName || t('desk_viaChat')} · ${r.village || '—'}`;
       const p = document.createElement('p');
       const bits = [r.crop && `${lex.cropIcons[r.crop] || ''} ${(L.text[lang]['crop_'+r.crop] || r.crop)}`, r.cause && (L.text[lang]['cause_'+r.cause] || r.cause),
         r.areaAcres != null && `${r.areaAcres} ${t('u_acre')}${r.areaSaid && !/acre/.test(r.areaSaid) ? ` (${r.areaSaid.replace(/[a-z]+$/, u => L.text[lang]['u_' + u] || u)})` : ''}`, r.damagePct != null && `${r.damagePct}%`,
-        r.lossAt && new Date(r.lossAt).toLocaleString(code(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean);
+        // Date-only losses arrive as midnight: show the day, not a made-up '12:00 am'.
+        r.lossAt && new Date(r.lossAt).toLocaleString(code(), /T00:00(:00)?/.test(r.lossAt) ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean);
       p.textContent = bits.join(' · ');
       const tags = document.createElement('div'); tags.className = 'tags';
       for (const [cls, text] of [[r.source, t('desk_src_' + r.source)], ['', r.ref], ['', r.phone], ['', r.photos ? t('desk_photos', { n: r.photos }) : '']]) {
         if (!text) continue; const s = document.createElement('span'); s.className = 'tag ' + cls; s.textContent = text; tags.append(s);
       }
       body.append(h, p, tags); li.append(left, body);
-      const open=document.createElement('a');open.href='/operator.html?case='+encodeURIComponent(r.ref);open.textContent=t('openCase');body.append(open);
+      const open=document.createElement('a');open.href='/operator.html?case='+encodeURIComponent(r.ref);open.textContent=t('openCase');open.className='open-case';body.append(open);
       li.setAttribute('aria-label', `${leftText(r)}. ${h.textContent}. ${p.textContent}`);
       list.append(li);
     }
@@ -167,7 +186,8 @@
   $('mic').addEventListener('click', listen);
   $('say-form').addEventListener('submit', e => { e.preventDefault(); const v = $('say').value.trim(); if (v) { $('say').value = ''; heard(v); } });
   form.addEventListener('submit', e => { e.preventDefault(); save(); });
-  $('clear').addEventListener('click', () => clear(true));
+  $('clear').addEventListener('click', () => clearField());
+  form.addEventListener('focusin',event=>{if(FIELDS.includes(event.target.name))selectedField=event.target.name;});
   $('read').addEventListener('click', readList);
   $('refresh').addEventListener('click', load);
   const switcher=document.querySelector('.lang-switch');switcher.replaceChildren();

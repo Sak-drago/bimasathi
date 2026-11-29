@@ -71,7 +71,21 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             await client.query("UPDATE farmers SET bot_active_until=now()+interval '24 hours' WHERE phone=$1", [job.sender]);
             const actor={kind:'farmer',id:job.sender};
             const connect=String(text || '').trim().match(/^CONNECT\s+([a-f0-9]{64})$/iu);
-            claim = farmer.active_case_id ? (await client.query('SELECT * FROM cases WHERE id=$1 FOR UPDATE', [farmer.active_case_id])).rows[0] : null;
+            let linkFailure;
+            if(connect){
+                await client.query('SAVEPOINT chat_connect');
+                try{
+                    claim=await require('./web-cases').connectWhatsApp(client,job.sender,connect[1]);
+                    Object.assign(farmer,(await client.query('SELECT * FROM farmers WHERE phone=$1',[job.sender])).rows[0]);
+                    text='STATUS';value='status';
+                }catch(error){
+                    await client.query('ROLLBACK TO SAVEPOINT chat_connect');
+                    if(!error.public)throw error;
+                    linkFailure=error;
+                }
+                await client.query('RELEASE SAVEPOINT chat_connect');
+            }
+            if(!claim)claim = farmer.active_case_id ? (await client.query('SELECT * FROM cases WHERE id=$1 FOR UPDATE', [farmer.active_case_id])).rows[0] : null;
             if(claim) {try {await authorize(client,actor,claim);} catch {claim=null;}}
             if (!claim) claim = (await client.query('SELECT * FROM cases WHERE farmer_phone=$1 ORDER BY created_at DESC,id DESC LIMIT 1 FOR UPDATE', [job.sender])).rows[0];
             if (!claim || /^(new|नया)$/iu.test(value)) {
@@ -81,7 +95,7 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             await client.query('UPDATE farmers SET active_case_id=$2 WHERE phone=$1', [job.sender, claim.id]);
             await client.query('SAVEPOINT chat_action');
             try {
-            if(connect){claim=await require('./web-cases').connectWhatsApp(client,job.sender,connect[1]);farmer.active_case_id=claim.id;text='STATUS';value='status';}
+            if(linkFailure)throw linkFailure;
             if(aiPlan && (aiPlan.caseId!==claim.id || aiPlan.version!==claim.version)) throw Object.assign(new Error('Case changed during AI processing'),{code:'AI_STALE_CONTEXT'});
             if(aiPlan?.result.command && !Object.keys(aiPlan.result.fields).length && !mediaRecord) {
                 text=aiPlan.result.command;value=normalizeInput(text);

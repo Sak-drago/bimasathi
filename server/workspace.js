@@ -100,6 +100,8 @@ async function makeCase(client, actor, input) {
 async function preview(client, actor, id, action, payload) {
     if (!ACTIONS[action]) throw v.fail('Unknown action.');
     const claim = await getCase(client,id); await authorize(client,actor,claim,ACTIONS[action]);
+    // Farmer-only actions fail here, before a review dialog promises a change that confirm would refuse.
+    if (FARMER_ONLY.has(action)) owner(actor,claim);
     if (JSON.stringify(payload).length > 50000) throw v.fail('Action is too large.');
     const proposalId = randomUUID();
     const summary = action==='confirm' ? `Confirm the material facts for ${claim.id}:\n${v.MATERIAL.map(key=>`${key}: ${claim.fields[key]===undefined?'Not recorded':typeof claim.fields[key]==='object'?JSON.stringify(claim.fields[key]):claim.fields[key]}`).join('\n')}\nThis confirms the account; it does not submit an official report.`
@@ -131,6 +133,7 @@ async function event(client,claim,actor,kind,description,details={},source='Farm
         [id,claim.id,kind,description,details,source,sourceAt,verified,proofId,actorId(actor)]);
     return id;
 }
+const FARMER_ONLY = new Set(['confirm','document_approve','share_approve','consent_decide','preferences','feedback']);
 function owner(actor,claim) {
     if (actor.kind!=='farmer' || actor.id!==claim.farmer_phone) throw v.fail('The farmer must approve this from their own WhatsApp account or private portal.',403);
 }

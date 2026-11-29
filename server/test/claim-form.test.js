@@ -194,4 +194,58 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const outsider=await chat('SBI General','audio',null,'919999000067');
     assert.equal((await getForm(pool,outsider.case_id)).values.farmer_name,undefined);
     assert.equal((await pool.query("SELECT count(*) FROM evidence WHERE metadata->>'purpose'='identity'")).rows[0].count,'1');
+
+    const sessionResponse=await fetch(base+'/api/chat/session',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const web=await sessionResponse.json();
+    const cookie=sessionResponse.headers.get('set-cookie').split(';')[0];
+    const webPost=(route,body)=>fetch(base+route,{method:'POST',headers:{cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    await webPost('/api/chat/language',{language:'en'});
+    let step;
+    async function browserTurn(text='',expected=step?.revision,newCase=false){
+        const response=await webPost('/api/chat/claim-form',{caseId:step?.caseId || web.caseId,text,revision:expected,newCase});
+        step=await response.json();assert.ok(step.stage,JSON.stringify(step));return response.status;
+    }
+    await browserTurn();assert.equal(step.stage,'insurer');
+    await browserTurn('choose SBI General');assert.equal(step.stage,'profile');
+    assert.equal(await browserTurn('Sample Farmer','stale'),409);
+    assert.equal((await getForm(pool,web.caseId)).values.farmer_name,undefined);
+    assert.equal(await browserTurn('My name is Sample Farmer'),200);
+    for(let remaining=55;remaining&&step.stage!=='proofs';remaining--){
+        const saved=await getForm(pool,web.caseId);
+        const field=fields('sbi',saved.values).find(f=>f.key===step.answer?.key);
+        const answer=field&&((field.key==='mobile_number'?'9999000068':answers[field.key])||(!field.required?'skip':null));
+        const approval=step.choices.find(choice=>choice.id.startsWith('CLAIM PROFILE '));
+        assert.ok(answer || approval,JSON.stringify(step));
+        assert.equal(await browserTurn(approval?.id || answer),200);
+    }
+    assert.equal(step.stage,'proofs');
+    await browserTurn('CLAIM REVIEW');assert.equal(step.stage,'proofs');
+    await browserTurn('CLAIM PROOF crop_photo');
+    const query=new URLSearchParams({requestId:randomUUID(),flow:'claim',purpose:'crop_photo',revision:step.revision});
+    const upload=()=>fetch(base+`/api/chat-reports/${web.caseId}/evidence?${query}`,{method:'POST',headers:{cookie,'Content-Type':'image/png'},body:image});
+    const evidence=await upload();assert.equal(evidence.status,201);
+    step=(await evidence.json()).step;
+    assert.equal((await (await upload()).json()).replayed,true);
+    await browserTurn('review form');assert.equal(step.stage,'review');
+    while(step.choices.some(choice=>choice.id==='CLAIM NEXT'))await browserTurn('next review page');
+    await browserTurn(step.choices.find(choice=>choice.id.startsWith('CLAIM CONFIRM ')).id);
+    assert.equal(step.stage,'download');
+    assert.equal((await fetch(base+step.documentUrl)).status,401);
+    const downloaded=await fetch(base+step.documentUrl,{headers:{cookie}});
+    assert.equal(downloaded.status,200);
+    assert.equal((await PDFDocument.load(Buffer.from(await downloaded.arrayBuffer()))).getPageCount(),2);
+    const connect=(await (await webPost(`/api/chat-reports/${web.caseId}/connect`,{})).json()).url;
+    const linked='919999000068';
+    await chat(new URL(connect).searchParams.get('text'),'text',null,linked);
+    await chat('English','audio',null,linked);
+    const resumed=await chat('FORM','text',null,linked);
+    assert.equal(resumed.case_id,web.caseId);
+    assert.match(resumed.body,/is ready/);
+    await browserTurn();assert.equal(step.stage,'download');
+    assert.equal((await pool.query('SELECT count(*) FROM cases WHERE farmer_phone=$1',[linked])).rows[0].count,'1');
+    assert.equal((await pool.query('SELECT farmer_phone FROM cases WHERE id=$1',[web.caseId])).rows[0].farmer_phone,linked);
+    const previous=step.caseId;
+    await browserTurn('',step.revision,true);
+    assert.notEqual(step.caseId,previous);
+    assert.equal(step.stage,'insurer');
 });

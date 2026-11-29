@@ -41,6 +41,7 @@ const commands = {
     'confirm farmer details':'CLAIM PROFILE','save farmer details':'CLAIM PROFILE','किसान की जानकारी की पुष्टि करें':'CLAIM PROFILE',
 };
 function templateChoice(value) {
+    value=value.replace(/^(?:choose|select|use)\s+/iu,'').trim();
     if (/^(?:sbi(?: general(?: insurance)?)?|s b i|state bank(?: of india)?|एस\s*बी\s*आई(?: जनरल)?|एसबीआई)$/iu.test(value)) return 'sbi';
     if (/^(?:icici(?: lombard)?|i c i c i(?: lombard)?|आई\s*सी\s*आई\s*सी\s*आई(?: लोम्बार्ड| लंबार्ड)?|आईसीआईसीआई(?: लोम्बार्ड| लंबार्ड)?)$/iu.test(value)) return 'icici_lombard';
 }
@@ -217,6 +218,8 @@ async function makeDocument(client, actor, claim, form, evidence, config) {
     return download(client,actor,updated,form,config);
 }
 async function download(client,actor,claim,form,config) {
+    if(config.formChannel==='web')return {...reply(`Your ${companies[form.template]} draft is ready. Download the PDF, check the entries, and sign it before filing.`,
+        buttons('Claim form ready',[['CLAIM EDIT','Edit field']])),documentUrl:`/api/documents/${form.documentId}/pdf?actor=farmer`};
     const link=await ws.portalLink(client,actor,claim,config,'document',form.documentId);
     return reply(`Your ${companies[form.template]} claim form for ${claim.id} is ready. Open the private link and select Download PDF.\n${link}\nThe link expires in 30 minutes. Say download claim form for a fresh link. Review and sign your draft before filing.`,buttons('Claim form ready',[['CLAIM DOWNLOAD','Download claim form'],['CLAIM EDIT','Edit field'],menu]));
 }
@@ -454,11 +457,41 @@ async function proofSaved(client,claim,form,purpose) {
     return proofsMessage(await evidenceStatus(client,claim),`Saved ${PURPOSE_NAMES[purpose]} for ${claim.id}.`);
 }
 
+function revisionFor(claim,form) {
+    return createHash('sha256').update(JSON.stringify([claim.id,claim.version,claim.chat_state,form])).digest('hex');
+}
+function browserView(claim,form,response,lang) {
+    const proofPrompt=['Choose proof type','Send the selected proof'].includes(response.interactive?.prompt);
+    const stage=!form || form.picking?'insurer':!form.profileApproved?'profile':missingField(form)||form.editField||form.editPage!=null?'details':
+        response.documentUrl?'download':form.review&&!proofPrompt?'review':'proofs';
+    const field=form&&!form.picking&&(available(form).find(f=>f.key===form.editField)||(form.profileApproved?missingField(form):missingProfile(form)));
+    const controls=response.interactive?.buttons || response.interactive?.rows || [];
+    const title=label=>require('./interactive').label(label,lang);
+    return {
+        caseId:claim.id,revision:revisionFor(claim,form),stage,template:form?.template || null,
+        body:response.reply.split('\n').filter(line=>!form||![`Farmer details · ${companies[form.template]}`,`Claim details · ${companies[form.template]}`].includes(line)).join('\n'),
+        choices:controls.filter(c=>c.id!=='MENU').map(c=>({...c,title:title(c.title)})),uploadPurpose:stage==='proofs'?form?.uploadPurpose:null,
+        answer:field && !form.editPage?{key:field.key,label:title(field.label),kind:field.options?'choice':field.type}:null,
+        documentUrl:response.documentUrl || null,
+    };
+}
+async function browserStep(client,{actor,claim,farmer,text,expected,config,response}) {
+    ws.owner(actor,claim);
+    config={...config,formChannel:'web'};
+    const prior=await getForm(client,claim.id);
+    const stale=Boolean(text && expected!==revisionFor(claim,prior));
+    const context={farmer:{...farmer,intro_sent:true,onboarding_pending:false},claim,job:{sender:actor.id},text,config};
+    if(!response && text && !stale)response=await handleClaimForm(client,context);
+    if(!response)response=prior?await prompt(client,actor,claim,prior,config):await start(client,claim);
+    const current=await ws.getCase(client,claim.id);
+    return {...browserView(current,await getForm(client,claim.id),response,farmer.language),stale};
+}
+
 async function interpretVoice(pool,config,job,transcript) {
     if(!config.aiEnabled || !config.sarvamKey || !transcript || transcript.length>250 || job.payload.type!=='audio')return transcript;
     const farmer=(await pool.query('SELECT active_case_id,language FROM farmers WHERE phone=$1',[job.sender])).rows[0];
     if(!farmer?.active_case_id)return transcript;
-    const form=await getForm(pool,farmer.active_case_id);
+    const form=await getForm(pool,job.caseId || farmer.active_case_id);
     if(!form || form.paused || Object.hasOwn(commands,normalize(transcript)) || command(transcript) || /^CLAIM\s/iu.test(transcript))return transcript;
     const target=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missingField(form):missingProfile(form));
     const options=target?.options;
@@ -491,4 +524,4 @@ async function interpretVoice(pool,config,job,transcript) {
     return transcript;
 }
 
-module.exports={getForm,handleClaimForm,uploadContext,proofSaved,proofsMessage,proofTypes,templateChoice,start,interpretVoice};
+module.exports={getForm,handleClaimForm,uploadContext,proofSaved,proofsMessage,proofTypes,templateChoice,start,interpretVoice,browserStep,revisionFor};

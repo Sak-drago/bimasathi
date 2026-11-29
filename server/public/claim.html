@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#124337">
+  <meta name="description" content="Prepare and download your crop insurance claim form with BimaSathi.">
+  <title>BimaSathi · Crop insurance claim</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/claims.css">
+  <script src="/language-state.js" defer></script>
+  <script src="/lang.js" defer></script>
+  <script src="/server-voice.js" defer></script>
+  <script src="/claim-ui.js" defer></script>
+</head>
+<body class="claims-site" data-mode="farmer">
+  <a class="skip-link" href="#claim-workspace" data-copy="Skip to claim">Skip to claim</a>
+  <header class="site-header">
+    <div class="site-width header-inner">
+      <a class="site-brand" href="/"><img src="/logo.svg" width="42" height="42" alt=""><span>BimaSathi<small data-copy="Crop insurance assistance">Crop insurance assistance</small></span></a>
+      <div class="header-tools">
+        <a class="quiet-link" href="/farmer.html" data-copy="Your cases">Your cases</a>
+        <button id="claim-language" class="button secondary" type="button" aria-haspopup="dialog">Language</button>
+      </div>
+    </div>
+  </header>
+  <main class="site-width app-main" id="claim-workspace">
+    <div class="page-intro">
+      <div>
+        <h1 data-copy="Prepare a crop insurance claim">Prepare a crop insurance claim</h1>
+        <p data-copy="Choose your insurer and follow the steps to a downloadable draft.">Choose your insurer and follow the steps to a downloadable draft.</p>
+      </div>
+      <div class="case-actions" id="case-actions" hidden>
+        <span class="case-ref" id="claim-ref" aria-label="Case ID"></span>
+        <button id="new-claim" class="button secondary compact" type="button" data-copy="New case">New case</button>
+      </div>
+    </div>
+    <div class="claim-layout">
+      <aside class="progress-panel" aria-labelledby="progress-title">
+        <h2 id="progress-title" data-copy="Claim progress">Claim progress</h2>
+        <ol class="claim-progress" id="claim-progress">
+          <li data-stage="insurer"><span data-copy="Insurer">Insurer</span></li>
+          <li data-stage="profile"><span data-copy="Farmer details">Farmer details</span></li>
+          <li data-stage="details"><span data-copy="Claim details">Claim details</span></li>
+          <li data-stage="proofs"><span data-copy="Supporting files">Supporting files</span></li>
+          <li data-stage="review"><span data-copy="Review details">Review details</span></li>
+          <li data-stage="download"><span data-copy="Download PDF">Download PDF</span></li>
+        </ol>
+        <div class="progress-footer">
+          <p data-copy="A saved draft is separate from an official report.">A saved draft is separate from an official report.</p>
+          <button type="button" class="text-button" id="claim-connect" hidden data-copy="Continue this case on WhatsApp">Continue this case on WhatsApp</button>
+          <a id="claim-connect-link" hidden rel="noopener" data-copy="Open WhatsApp">Open WhatsApp</a>
+        </div>
+      </aside>
+      <section class="step-panel" id="step-panel" aria-labelledby="step-title">
+        <div class="step-header">
+          <div>
+            <p id="step-insurer" class="step-insurer" hidden></p>
+            <h2 id="step-title" tabindex="-1" data-copy="Welcome to BimaSathi">Welcome to BimaSathi</h2>
+          </div>
+          <div class="voice-tools" aria-label="Voice controls">
+            <button id="step-listen" class="button secondary compact" type="button" data-copy="Read aloud">Read aloud</button>
+            <button id="step-stop" class="button secondary compact" type="button" hidden data-copy="Stop audio">Stop audio</button>
+          </div>
+        </div>
+        <p id="step-text" class="step-text" aria-live="polite">Choose a language to start. You can speak or type each answer.</p>
+        <div id="step-choices" class="step-choices"></div>
+        <div id="step-file" class="file-group" hidden>
+          <button id="choose-file" class="button secondary" type="button" data-copy="Choose file">Choose file</button>
+          <input id="claim-file" hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+          <button id="take-photo" class="button secondary" type="button" data-copy="Take photo">Take photo</button>
+          <input id="claim-camera" hidden type="file" accept="image/*" capture="environment">
+          <p id="file-name" class="file-name" hidden></p>
+          <button id="step-upload" class="button primary" type="button" hidden data-copy="Upload file">Upload file</button>
+        </div>
+        <a id="step-download" class="button primary download-button" hidden data-copy="Download PDF">Download PDF</a>
+        <form id="step-form" class="step-form" autocomplete="off">
+          <label id="answer-label" for="step-answer" data-copy="Your answer">Your answer</label>
+          <div class="answer-row">
+            <input id="step-answer" name="answer" type="text" maxlength="2000" enterkeyhint="send" placeholder="Type your answer">
+            <button id="step-submit" class="button primary" type="submit" data-copy="Continue">Continue</button>
+            <button id="step-mic" class="button mint" type="button" aria-pressed="false" data-copy="Speak" data-claim-mic>Speak</button>
+          </div>
+        </form>
+        <p class="step-status" id="step-status" role="status"></p>
+        <p class="step-transcript" id="step-transcript" hidden></p>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer site-width"><span>BimaSathi</span><a href="/chat.html?quick=1" data-copy="Quick loss report">Quick loss report</a><a href="/chat.html#rejected" data-copy="Fix a rejected claim">Fix a rejected claim</a><a href="/desk.html" data-copy="Operator desk">Operator desk</a></footer>
+  <dialog id="claim-language-dialog" aria-labelledby="language-title">
+    <form method="dialog"><button class="button secondary compact dialog-close" type="submit" data-copy="Close">Close</button></form>
+    <h2 id="language-title" data-copy="Choose a language">Choose a language</h2>
+    <p data-copy="Your preference is saved on this device.">Your preference is saved on this device.</p>
+    <div id="claim-language-options" class="language-grid"></div>
+    <button class="button mint dialog-mic" type="button" aria-pressed="false" data-copy="Speak" data-claim-mic>Speak</button>
+  </dialog>
+  <dialog id="new-claim-dialog" aria-labelledby="new-claim-title">
+    <h2 id="new-claim-title" data-copy="Start a separate claim?">Start a separate claim?</h2>
+    <p data-copy="Your current draft stays saved. Confirmed farmer details carry forward.">Your current draft stays saved. Confirmed farmer details carry forward.</p>
+    <form method="dialog" class="dialog-actions">
+      <button class="button secondary" type="submit" data-copy="Cancel">Cancel</button>
+      <button class="button mint" type="button" aria-pressed="false" data-copy="Speak" data-claim-mic>Speak</button>
+      <button id="start-new-claim" class="button primary" type="button" data-copy="Start new claim">Start new claim</button>
+    </form>
+  </dialog>
+</body>
+</html>

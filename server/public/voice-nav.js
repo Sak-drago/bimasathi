@@ -6,7 +6,7 @@
   if (!window.BIMA_LANG || !window.BimaUnderstand) return;
   const L = window.BIMA_LANG, U = window.BimaUnderstand, lex = L.lexicon;
   const safe = (fn, fb) => { try { return fn(); } catch { return fb; } };
-  const lang = () => { const l = safe(() => localStorage.getItem('bimasathi-language'), null); return L.text[l] ? l : 'hi'; };
+  const lang = () => { const l = window.BimaLanguage?.value ?? safe(() => localStorage.getItem('bimasathi-language'), null); return L.text[l] ? l : 'hi'; };
   const t = k => L.text[lang()][k] ?? L.text.en[k];
   const code = () => L.speechCodes[lang()];
   const Recognition = window.BimaVoice?.Recognition;
@@ -30,7 +30,7 @@
     const selected=window.BimaLanguage.resolve(text);if(selected){window.BimaLanguage.set(selected);return say(t('greet'));}
     if (U.intent(text, lex) === 'rejected') return location.assign('/chat.html#rejected');
     switch (U.navTarget(text, lex)) {
-      case 'chat': return location.assign('/chat.html');
+      case 'chat': return location.assign('/claim.html');
       case 'home': return location.assign('/');
       case 'operator': return location.assign('/operator.html');
       case 'desk': return location.assign('/desk.html');
@@ -39,14 +39,17 @@
       default: return say(t('navHelp'));
     }
   }
+  let active;
   async function listen() {
     if (!Recognition) { return say(t('micUnsupported')); }
-    await say(t('navListening'));
+    if(active){active.stop();return;}
+    tip.textContent=t('navListening');tip.hidden=false;
     const rec = new Recognition(); rec.lang = code(); rec.interimResults = false;
+    active=rec;btn.querySelector('.vnav-label').textContent=lang()==='hi'?'बोलना पूरा':'Finish speaking';btn.setAttribute('aria-pressed','true');
     btn.classList.add('on');
     rec.onresult = e => go(e.results[0][0].transcript);
     rec.onerror = () => {btn.classList.remove('on');say(t('notHeard'));};
-    rec.onend = () => btn.classList.remove('on');
+    rec.onend = () => {active=null;btn.classList.remove('on');btn.setAttribute('aria-pressed','false');label();};
     safe(() => rec.start());
   }
   btn.addEventListener('click', listen);

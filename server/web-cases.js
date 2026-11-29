@@ -8,6 +8,7 @@ const ws=require('./workspace');
 const {saveEvidence}=require('./files');
 const {fail}=require('./validation');
 const {language}=require('./languages');
+const claimForms=require('./claim-form');
 const uuid=value=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value || '');
 const digest=value=>createHash('sha256').update(value).digest('hex');
 async function browserActor(client,req) {
@@ -72,9 +73,48 @@ function installWebCases(app,pool,config,{validate}) {
     });
     app.get('/api/chat-reports',async(req,res)=>{const actor=await browserActor(pool,req);const cases=await ws.allowedCases(pool,actor);res.json({cases});});
     app.post('/api/chat/language',async(req,res)=>{const actor=await browserActor(pool,req);const selected=language(req.body.language);if(!selected)throw fail('Choose a supported language.');await pool.query('UPDATE farmers SET language=$2,language_selected=true WHERE phone=$1',[actor.id,selected.id]);res.json({language:selected.id});});
+    // Browser and WhatsApp share the same claim state machine and case lock.
+    app.post('/api/chat/claim-form',async(req,res)=>{
+        const actor=await browserActor(pool,req);
+        let text=String(req.body.text || '').trim();
+        if(text.length>2000)throw fail('Keep each answer under 2,000 characters.');
+        if(text&&req.body.voice===true&&config.aiEnabled&&config.sarvamKey){
+            const id=req.body.caseId || (await pool.query('SELECT active_case_id FROM farmers WHERE phone=$1',[actor.id])).rows[0]?.active_case_id;
+            ws.owner(actor,await ws.getCase(pool,id));
+            text=await limited(actorId(actor),()=>claimForms.interpretVoice(pool,config,{caseId:id,sender:actor.id,payload:{type:'audio'}},text)).catch(()=>text);
+        }
+        const result=await transaction(pool,async client=>{
+            await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[actor.id]);
+            const farmer=(await client.query('SELECT * FROM farmers WHERE phone=$1 FOR UPDATE',[actor.id])).rows[0];
+            const id=req.body.caseId || farmer.active_case_id;
+            let claim=await ws.getCase(client,id,true);
+            ws.owner(actor,claim);
+            if(req.body.newCase===true){
+                const form=await claimForms.getForm(client,claim.id);
+                if(req.body.revision!==claimForms.revisionFor(claim,form)||farmer.active_case_id!==claim.id){
+                    const active=await ws.getCase(client,farmer.active_case_id,true);
+                    return {...await claimForms.browserStep(client,{actor,claim:active,farmer,config}),stale:true};
+                }
+                claim=await ws.getCase(client,(await ws.makeCase(client,actor,{newCase:true})).id,true);
+                await client.query('UPDATE farmers SET active_case_id=$2 WHERE phone=$1',[actor.id,claim.id]);
+            }
+            return claimForms.browserStep(client,{actor,claim,farmer,text,expected:req.body.revision,config});
+        });
+        res.status(result.stale?409:200).set('Cache-Control','private, no-store').json(result);
+    });
+    app.post('/api/chat/claim-localize',async(req,res)=>{
+        const actor=await browserActor(pool,req);
+        const selected=language(req.body.language);
+        if(!selected || !config.aiEnabled || !config.sarvamKey)throw fail('Prompt translation is unavailable.',503);
+        const text=require('./validation').text(req.body.text,'Claim prompt',6000);
+        const translated=await limited(actorId(actor),()=>require('./ai').localizeClaimPrompt(config,text,selected.id));
+        res.set('Cache-Control','private, no-store').json({text:translated});
+    });
     app.post('/api/chat/understand',async(req,res)=>{
         const actor=await browserActor(pool,req);const text=require('./validation').text(req.body.text,'Message',6000);
         const selected=language(req.body.language);if(!selected)throw fail('Choose a supported language.');
+        // Keyless demo: the chat's local understanding handles this; say "not configured", not a server crash.
+        if(!config.aiEnabled||!config.sarvamKey?.trim())return res.status(503).json({error:'Language model is not configured.',code:'MODEL_DISABLED'});
         let fields={};if(req.body.caseId){const claim=await ws.getCase(pool,req.body.caseId);await authorize(pool,actor,claim);fields=claim.fields;}
         const result=await limited(actorId(actor),()=>require('./ai').assist(config,{text,lang:selected.id,context:{surface:'Farmer browser chat. Propose literal fields only; final readback confirms them.',fields}}));
         res.json(result);
@@ -89,11 +129,26 @@ function installWebCases(app,pool,config,{validate}) {
         if(!uuid(requestId))throw fail('An upload request ID is required.');
         const hash=digest(req.body);
         const result=await transaction(pool,async client=>{
+            if(req.query.flow==='claim')await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[actor.id]);
             const claim=await ws.getCase(client,req.params.id,true);await authorize(client,actor,claim,'evidence');
+            let form,farmer;
+            if(req.query.flow==='claim'){
+                ws.owner(actor,claim);
+                form=await claimForms.getForm(client,claim.id);
+                farmer=(await client.query('SELECT * FROM farmers WHERE phone=$1',[actor.id])).rows[0];
+            }
             const old=(await client.query('SELECT * FROM web_evidence_requests WHERE request_id=$1',[requestId])).rows[0];
-            if(old){if(old.case_id!==claim.id||old.payload_hash!==hash)throw fail('Upload changed; choose the file again.',409);return {id:old.evidence_id,replayed:true};}
+            if(old){if(old.case_id!==claim.id||old.payload_hash!==hash)throw fail('Upload changed; choose the file again.',409);return {id:old.evidence_id,replayed:true,
+                ...(farmer?{step:await claimForms.browserStep(client,{actor,claim,farmer,config})}:{})};}
+            if(farmer){
+                const upload=await claimForms.uploadContext(client,claim,actor);
+                if(!upload?.uploadPurpose||upload.uploadPurpose!==req.query.purpose||req.query.revision!==claimForms.revisionFor(claim,form))throw fail('The claim step changed. Select the file type again before uploading.',409);
+                if(upload.uploadPurpose==='crop_photo'&&!req.get('content-type')?.startsWith('image/'))throw fail('Crop photos must be images. Choose Crop proof to upload a PDF.');
+            }
             const saved=await saveEvidence(client,config,claim,actor,req.body,req.get('content-type')?.split(';')[0],{filename:req.query.filename || 'Farmer upload',purpose:req.query.purpose,view:req.query.view || 'other',deviceCapture:req.query.origin==='camera',capturedAt:req.query.origin==='camera'?req.query.capturedAt:null});
-            await client.query('INSERT INTO web_evidence_requests VALUES($1,$2,$3,$4,now())',[requestId,claim.id,saved.id,hash]);return {id:saved.id,metadata:saved.metadata,analysis:saved.analysis};
+            await client.query('INSERT INTO web_evidence_requests VALUES($1,$2,$3,$4,now())',[requestId,claim.id,saved.id,hash]);
+            const step=farmer?await claimForms.browserStep(client,{actor,claim,farmer,config,response:await claimForms.proofSaved(client,claim,form,req.query.purpose)}):undefined;
+            return {id:saved.id,metadata:saved.metadata,analysis:saved.analysis,step};
         });res.status(201).json(result);
     });
     app.post('/api/chat-reports/:id/connect',async(req,res)=>{
@@ -109,10 +164,15 @@ async function connectWhatsApp(client,sender,token) {
     if(!/^web-[a-f0-9]{32}$/.test(claim.farmer_phone)||record.principal!==`farmer:${claim.farmer_phone}`)throw fail('This draft is already connected or the link expired.',409);
     const previous=claim.farmer_phone;
     await client.query('UPDATE cases SET farmer_phone=$2,version=version+1,updated_at=now() WHERE id=$1',[claim.id,sender]);
+    await client.query(`UPDATE claim_forms SET state=jsonb_set(state,'{finalVersion}',to_jsonb($2::integer)) WHERE case_id=$1
+        AND state ? 'documentId' AND state->>'finalVersion'=$3::text`,[claim.id,claim.version+1,claim.version]);
     await client.query('UPDATE access_tokens SET principal=$2 WHERE case_id=$1 AND principal=$3',[claim.id,`farmer:${sender}`,`farmer:${previous}`]);
     await client.query('UPDATE web_case_drafts SET principal=$2 WHERE case_id=$1 AND principal=$3',[claim.id,`farmer:${sender}`,`farmer:${previous}`]);
     await client.query("UPDATE access_tokens SET revoked_at=now() WHERE case_id=$1 AND purpose='connect'",[claim.id]);
-    await client.query('UPDATE farmers SET active_case_id=$2 WHERE phone=$1',[sender,claim.id]);
+    await client.query(`UPDATE farmers p SET active_case_id=$2,claim_profile=w.claim_profile || p.claim_profile,
+        language=CASE WHEN p.language_selected THEN p.language ELSE w.language END,
+        language_selected=(p.language_selected OR w.language_selected)
+        FROM farmers w WHERE p.phone=$1 AND w.phone=$3`,[sender,claim.id,previous]);
     await ws.audit(client,claim,{kind:'farmer',id:sender},'browser_connected',{previous:'Browser draft',caseId:claim.id});
     return ws.getCase(client,claim.id,true);
 }

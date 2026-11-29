@@ -1,120 +1,76 @@
-<!doctype html>
-<html lang="hi">
+﻿<!doctype html>
+<html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b5c44">
-<meta name="description" content="BimaSathi: report crop loss for crop insurance by speaking, in 11 Indian languages. Voice-first, no app to install.">
-<title>BimaSathi · Crop insurance help, by voice</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/landing.css">
-<script src="/language-state.js" defer></script>
-<script src="/lang.js" defer></script>
-<script src="/flow-copy.js" defer></script>
-<script src="/understand.js" defer></script>
-<script src="/server-voice.js" defer></script>
-<script src="/voice-nav.js" defer></script>
-<script src="/home.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#124337">
+  <meta name="description" content="Prepare a crop insurance claim in your language with BimaSathi.">
+  <title>BimaSathi · Crop insurance assistance</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/claims.css">
+  <script src="/language-state.js" defer></script>
+  <script src="/lang.js" defer></script>
+  <script src="/flow-copy.js" defer></script>
+  <script src="/understand.js" defer></script>
+  <script src="/server-voice.js" defer></script>
+  <script src="/voice-nav.js" defer></script>
+  <script src="/home.js" defer></script>
 </head>
-<body>
-<a class="skip" href="#talk" data-t="talkCta">Talk to BimaSathi</a>
-<header class="bar">
-  <a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40"><span>BimaSathi</span></a>
-  <nav class="bar-links" aria-label="Main">
-    <a href="/desk.html" data-t="l_op">Operator voice desk</a>
-    <button id="lang-btn" class="lang-btn" type="button" aria-haspopup="dialog"><span aria-hidden="true">अ/A</span> <span id="lang-name"></span></button>
-  </nav>
-</header>
-
-<main>
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="tag" data-t="l_tag">Crop insurance help, by voice</p>
-      <h1 data-t="l_h1">Crop damaged? Just say it.</h1>
-      <p class="lead" data-t="l_lead"></p>
-      <div class="cta-row">
-        <a id="talk" class="talk" href="/chat.html"><span class="talk-mic" aria-hidden="true">🎤</span><span data-t="talkCta">Talk to BimaSathi</span></a>
-        <a class="quiet" href="https://wa.me/918882726993?text=BIMASATHI" rel="noopener" data-t="l_wa">Start on WhatsApp</a>
-      </div>
-      <p class="small" data-t="l_noApp"></p>
-      <p class="small" data-t="l_voiceHint"></p>
+<body class="claims-site">
+  <a class="skip-link" href="#talk" data-copy="Skip to claim">Skip to claim</a>
+  <header class="site-header">
+    <div class="site-width header-inner">
+      <a class="site-brand" href="/"><img src="/logo.svg" alt="" width="42" height="42"><span>BimaSathi<small data-copy="Crop insurance assistance">Crop insurance assistance</small></span></a>
+      <nav class="header-tools" aria-label="Main">
+        <a class="quiet-link" href="/operator.html" data-copy="Operator workspace">Operator workspace</a>
+        <button id="lang-btn" class="button secondary" type="button" aria-haspopup="dialog"><span id="lang-name">Language</span></button>
+      </nav>
     </div>
-
-    <div class="phone" aria-hidden="true">
-      <div class="phone-head"><img src="/logo.svg" alt="" width="34" height="34"><div><b>BimaSathi</b><small data-t="online"></small></div></div>
-      <div class="phone-timer">⏳ <span id="mock-hours"></span></div>
-      <div class="phone-log">
-        <p class="b bot" data-t="greet"></p>
-        <p class="b me" data-t="l_mockMe"></p>
-        <div class="b bot card">
-          <span data-t="gotIt"></span>
-          <dl>
-            <dt>🌾</dt><dd data-t="crop_wheat"></dd>
-            <dt>⛈️</dt><dd data-t="cause_hail"></dd>
-            <dt>📐</dt><dd id="mock-area"></dd>
-            <dt>💔</dt><dd data-t="d_half"></dd>
-          </dl>
+  </header>
+  <main class="site-width">
+    <section class="home-hero">
+      <div class="hero-summary">
+        <h1 data-copy="Prepare your crop insurance claim">Prepare your crop insurance claim</h1>
+        <p class="hero-lead" data-copy="Choose your insurer, speak or type your answers, and download a completed draft to review and sign.">Choose your insurer, speak or type your answers, and download a completed draft to review and sign.</p>
+        <div class="hero-buttons">
+          <a id="talk" class="button primary" href="/claim.html" data-copy="Start a claim">Start a claim</a>
+          <a class="button secondary" href="https://wa.me/918882726993?text=BIMASATHI" rel="noopener" data-t="l_wa">Start on WhatsApp</a>
         </div>
-        <p class="b bot" data-t="ask_village"></p>
+        <p class="service-note" data-copy="Use the website or WhatsApp. You can continue a linked case on either.">Use the website or WhatsApp. You can continue a linked case on either.</p>
       </div>
-      <div class="phone-foot"><span class="fake-input" data-t="typeHere"></span><span class="fake-mic">🎤</span></div>
-    </div>
-  </section>
-
-  <section class="rule" aria-labelledby="rule-text">
-    <p class="rule-num"><span>72</span><small data-t="l_hours">hours</small></p>
-    <p id="rule-text" class="rule-text" data-t="l_rule"></p>
-  </section>
-
-  <section class="how" aria-labelledby="how-title">
-    <h2 id="how-title" data-t="l_how">How it works</h2>
-    <ol class="steps">
-      <li><span class="num" aria-hidden="true">1</span><h3 data-t="l_s1t"></h3><p data-t="l_s1"></p></li>
-      <li><span class="num" aria-hidden="true">2</span><h3 data-t="l_s2t"></h3><p data-t="l_s2"></p></li>
-      <li><span class="num" aria-hidden="true">3</span><h3 data-t="l_s3t"></h3><p data-t="l_s3"></p></li>
-    </ol>
-  </section>
-
-  <section class="split">
-    <article class="panel">
-      <h2 data-t="l_rejT"></h2>
-      <p data-t="l_rej"></p>
-      <ul class="checks" aria-hidden="true">
-        <li class="ok"><span>✓</span><span data-t="c_light"></span></li>
-        <li class="ok"><span>✓</span><span data-t="c_sharp"></span></li>
-        <li class="no"><span>✕</span><span data-t="c_steady"></span></li>
-        <li class="ok"><span>✓</span><span data-t="c_level"></span></li>
-      </ul>
-      <a class="go" href="/chat.html#rejected"><span data-t="menuRejected"></span> →</a>
-    </article>
-    <article class="panel">
-      <h2 data-t="l_opT"></h2>
-      <p data-t="l_opText"></p>
-      <ol class="mini-queue" aria-hidden="true">
-        <li><b class="red">5</b><span>Ramesh · Rampur · 🌾</span></li>
-        <li><b class="amber">19</b><span>Sunita · Sitapur · 🌼</span></li>
-        <li><b class="green">41</b><span>Gurpreet · Kotla · 🌾</span></li>
-      </ol>
-      <a class="go" href="/desk.html"><span data-t="l_op"></span> →</a>
-    </article>
-  </section>
-
-  <section class="langs" aria-labelledby="langs-title">
-    <h2 id="langs-title" data-t="l_langT"></h2>
-    <p data-t="l_langText"></p>
-    <div id="lang-list" class="lang-list" role="group" aria-labelledby="langs-title"></div>
-  </section>
-</main>
-
-<footer class="foot">
-  <p data-t="l_demo"></p>
-  <p class="foot-links"><a href="/chat.html" data-t="talkCta"></a> · <a href="/desk.html" data-t="l_op"></a> · <a href="/operator.html">Operator workspace</a></p>
-</footer>
-
-<dialog id="lang-sheet" class="sheet" aria-labelledby="sheet-title">
-  <h2 id="sheet-title" data-t="l_pick">Language</h2>
-  <div id="sheet-list" class="lang-list"></div>
-  <form method="dialog"><button class="sheet-close" aria-label="Close">✕</button></form>
-</dialog>
+      <section class="process-preview" aria-labelledby="process-title">
+        <h2 id="process-title" data-copy="Your claim, step by step">Your claim, step by step</h2>
+        <ol>
+          <li data-copy="Choose SBI General or ICICI Lombard">Choose SBI General or ICICI Lombard</li>
+          <li data-copy="Confirm farmer and loss details">Confirm farmer and loss details</li>
+          <li data-copy="Add photos or supporting documents">Add photos or supporting documents</li>
+          <li data-copy="Review and download your claim form">Review and download your claim form</li>
+        </ol>
+        <p data-copy="A saved draft is separate from an official report.">A saved draft is separate from an official report.</p>
+      </section>
+    </section>
+    <section class="home-services" aria-label="Other services">
+      <article class="service-panel">
+        <h2 data-t="l_rejT">Fix a rejected claim</h2>
+        <p data-t="l_rej"></p>
+        <a class="quiet-link" href="/chat.html#rejected" data-t="menuRejected">Fix a rejected claim</a>
+      </article>
+      <article class="service-panel">
+        <h2 data-t="l_opT">Assisted service</h2>
+        <p data-t="l_opText"></p>
+        <a class="quiet-link" href="/desk.html" data-copy="Operator desk">Operator desk</a>
+      </article>
+    </section>
+  </main>
+  <footer class="site-footer home-footer site-width">
+    <span>BimaSathi</span>
+    <a href="/farmer.html" data-copy="Your cases">Your cases</a>
+    <a href="/desk.html" data-copy="Operator desk">Operator desk</a>
+  </footer>
+  <dialog id="lang-sheet" aria-labelledby="sheet-title">
+    <form method="dialog"><button type="submit" class="button secondary compact dialog-close" data-copy="Close">Close</button></form>
+    <h2 id="sheet-title" data-copy="Choose a language">Choose a language</h2>
+    <div id="sheet-list" class="language-grid"></div>
+  </dialog>
 </body>
 </html>
