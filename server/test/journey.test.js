@@ -89,10 +89,15 @@ test('full guided WhatsApp form, confirmations, evidence classification and sepa
  for(const text of ['Rain affected the field yesterday.','Wheat','Synthetic village, Test district'])await chat(text);
  assert.match((await chat('yesterday')).body,/YYYY-MM-DD|date/i);assert.equal((await ws.getCase(pool,id)).fields.lossDate,undefined);
  await chat('2026-11-27');assert.match((await chat('2 bigha')).body,/acres|hectares/);assert.equal((await ws.getCase(pool,id)).fields.area,undefined);
- await chat('1.5 acres');await chat('UNKNOWN');let c=await ws.getCase(pool,id);assert.equal(c.step,'review');assert.equal(c.fields.policy,null);assert.equal(c.fields.confirmedAt,undefined);
+ await chat('1.5 acres');await chat('UNKNOWN');let c=await ws.getCase(pool,id);assert.equal(c.step,'review');assert.equal(c.fields.policy,null);assert.equal(c.fields.confirmedAt,null);
  const job={id:'not-persisted',sender:owner.id,payload:{type:'text'}};assert.equal(await prepareIncomingAI(pool,config,job,'Wheat crop damaged'),undefined);
  reply=await chat('REVIEW');const button=reply.payload.interactive.buttons.find(b=>b.id.startsWith('APPROVE ACTION '));assert.ok(button);
  await transaction(pool,db=>ws.apply(db,owner,c,'edit',{fields:{crop:'Maize'},source:'Synthetic correction'}));assert.match((await chat(button.id)).body,/changed|fresh|expired/i);assert.equal((await ws.getCase(pool,id)).fields.confirmedAt,null);
+ reply=await chat('REVIEW');await chat(reply.payload.interactive.buttons[0].id);assert.ok((await ws.getCase(pool,id)).fields.confirmedAt);
+ reply=await chat('EDIT');assert.ok(reply.payload.interactive.rows.some(r=>r.id==='EDIT area'));
+ await chat('EDIT area');await chat('2 acres');c=await ws.getCase(pool,id);assert.equal(c.step,'review');assert.equal(c.fields.area.value,2);assert.equal(c.fields.confirmedAt,null);
+ reply=await chat('REVIEW');await chat(reply.payload.interactive.buttons[0].id);assert.ok((await ws.getCase(pool,id)).fields.confirmedAt);
+ await chat('EDIT policy');await chat('SYNTHETIC-POLICY-123');c=await ws.getCase(pool,id);assert.equal(c.step,'review');assert.equal(c.fields.policy,'SYNTHETIC-POLICY-123');assert.equal(c.fields.confirmedAt,null);
  reply=await chat('REVIEW');await chat(reply.payload.interactive.buttons[0].id);assert.ok((await ws.getCase(pool,id)).fields.confirmedAt);
  await chat('PROOFS');await chat('UPLOAD identity');const image=await sharp({create:{width:80,height:80,channels:3,background:'#050505'}}).png().toBuffer();reply=await chat('',{buffer:image,mimeType:'image/png'});assert.ok(reply.payload.interactive.rows.some(r=>/identity/.test(r.id)));
  const file=(await pool.query('SELECT * FROM evidence WHERE case_id=$1',[id])).rows[0];assert.equal(file.metadata.purpose,'identity');assert.equal(file.metadata.extractedText,'');assert.equal(automaticReadingAllowed(file),false);assert.deepEqual(await fs.readFile(path.join(dataDir,file.relative_path)),image);assert.equal(file.sha256,createHash('sha256').update(image).digest('hex'));

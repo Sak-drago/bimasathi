@@ -12,7 +12,7 @@ const { installSessions } = require('./sessions');
 const { installPublicWorkspace, installWorkspaceApi, requireRole } = require('./workspace-api');
 const { installIntelligenceApi, installWelcomeVoice } = require('./intelligence-api');
 const { installFarmerVoice } = require('./farmer-voice');
-const { installPublicChatReports, installVoiceDesk } = require('./voice-desk');
+const { installVoiceDesk } = require('./voice-desk');
 
 function createApp(pool, config) {
     const app = express();
@@ -71,7 +71,7 @@ function createApp(pool, config) {
     installPublicWorkspace(app,pool,config);
     installWelcomeVoice(app,config);
     installFarmerVoice(app, config); // public, but only same-site pages may call it
-    installPublicChatReports(app, pool);
+    require('./web-cases').installWebCases(app,pool,config,{validate:require('./voice-desk').validate});
     installSessions(app,pool,config);
     installIntelligenceApi(app,pool,config);
     installWorkspaceApi(app,pool,config);

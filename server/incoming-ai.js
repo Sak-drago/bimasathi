@@ -12,7 +12,8 @@ function needsAI(text, media) {
     if (media) return media.buffer.length <= 10 * 1024 * 1024;
     const value = String(text || '').trim();
     if (!value || isStart(value) || command(value)) return false;
-    if(languageCommand(value)||/^(?:FORM|PROOFS|UPLOAD|CLASSIFY)(?:\s|$)/iu.test(value))return false;
+    if(languageCommand(value)||/^(?:FORM|EDIT|PROOFS|UPLOAD|CLASSIFY)(?:\s|$)/iu.test(value))return false;
+    if(/^CONNECT\s+[a-f0-9]{64}$/iu.test(value))return false;
     if(/^LANGUAGES(?: 2)?[.!।]?$/iu.test(value))return false;
     if (LANGUAGES.some(l => [l.id,l.code,l.name,l.english].some(n => n.toLowerCase() === value.toLowerCase().replace(/^language\s+/i,'')))) return false;
     if (/^(?:ACCEPT AI|REJECT AI|APPROVE|DENY|REVOKE|HELPER|OPEN|NEW|STOP|REVIEW|MENU|PORTAL|CAPTURE|PACK|APPEAL|TASKS|TASK|EVIDENCE|DOCUMENTS|PERMISSIONS|HUMAN|REQUEST|SURVEY|PAYMENT|PHOTO|NOTE|SEASON|PARCEL|STATE|DISTRICT|SCHEME|PERIL|STAGE|SOWING|POLICY|AREA|DATE|CROP|VILLAGE|CLOSE|REOPEN|FEEDBACK|ACK|SENT|ASSIGN|CONSENT|SHARE|RETENTION|RENEWAL|COMMUNITY)(?:\s|$)/iu.test(normalizeInput(value))) return false;
@@ -24,7 +25,7 @@ async function prepareIncomingAI(pool, config, job, text, media) {
     if(!farmer?.intro_sent||farmer.onboarding_pending)return;
     if (!farmer?.active_case_id) return;
     const c = await flow.context(pool, { kind: 'farmer', id: job.sender }, farmer.active_case_id);
-    if(c.claim.chat_state?.flow==='intake'&&c.claim.step!=='complete'&&!media&&!/^READ DOC/iu.test(String(text)))return;
+    if(c.claim.chat_state?.flow==='intake'&&!media&&!/^READ DOC/iu.test(String(text))&&!require('./guided-input').guidedInput(text,c.claim,c.claim.language).needsAI)return;
     if(media&&!automaticReadingAllowed({metadata:{purpose:c.claim.chat_state?.uploadPurpose}}))return;
     if (job.ai_plan?.caseId === c.claim.id && job.ai_plan.version === c.claim.version && job.ai_plan.result?.modelUsed === (config.sarvamChatModel || 'sarvam-105b')) return job.ai_plan;
     let attachment=media,evidenceId;

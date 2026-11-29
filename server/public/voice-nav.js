@@ -9,7 +9,7 @@
   const lang = () => { const l = safe(() => localStorage.getItem('bimasathi-language'), null); return L.text[l] ? l : 'hi'; };
   const t = k => L.text[lang()][k] ?? L.text.en[k];
   const code = () => L.speechCodes[lang()];
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const Recognition = window.BimaVoice?.Recognition;
 
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/voice-nav.css'; document.head.append(css);
   const btn = document.createElement('button');
@@ -20,24 +20,14 @@
   const label = () => { btn.querySelector('.vnav-label').textContent = t('micLabel'); btn.setAttribute('aria-label', `${t('micLabel')} — ${t('navHelp')}`); };
   label();
 
-  function say(text) {
-    return new Promise(resolve => {
-      const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-      const v = voices.find(x => x.lang.toLowerCase().startsWith(code().slice(0, 2)));
-      tip.textContent = text; tip.hidden = false;
-      if (!v) return (window.BimaVoice ? window.BimaVoice.speak(text, lang()) : Promise.resolve()).then(() => resolve());
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 0.92;
-      u.onend = u.onerror = resolve; speechSynthesis.speak(u);
-      setTimeout(resolve, 2000 + text.length * 110);
-    });
-  }
+  const say=text=>{tip.textContent=text;tip.hidden=false;return window.BimaVoice.speak(text,lang());};
   function readPage() {
     const main = document.querySelector('main') || document.body;
-    const text = (main.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 1500);
+    const text = (main.innerText || '').replace(/\s+/g, ' ').trim();
     return say(text);
   }
   function go(text) {
+    const selected=window.BimaLanguage.resolve(text);if(selected){window.BimaLanguage.set(selected);return say(t('greet'));}
     if (U.intent(text, lex) === 'rejected') return location.assign('/chat.html#rejected');
     switch (U.navTarget(text, lex)) {
       case 'chat': return location.assign('/chat.html');
@@ -55,11 +45,11 @@
     const rec = new Recognition(); rec.lang = code(); rec.interimResults = false;
     btn.classList.add('on');
     rec.onresult = e => go(e.results[0][0].transcript);
-    rec.onerror = () => {};
+    rec.onerror = () => {btn.classList.remove('on');say(t('notHeard'));};
     rec.onend = () => btn.classList.remove('on');
     safe(() => rec.start());
   }
   btn.addEventListener('click', listen);
   document.addEventListener('keydown', e => { if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); listen(); } });
-  window.addEventListener('storage', label);
+  window.addEventListener('storage', label);window.addEventListener('bimasathi:language',label);
 })();

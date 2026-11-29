@@ -10,7 +10,7 @@ async function interaction(client,{actor,claim,input,reply,aiSuggestionId,upload
     const command=String(input||'').trim().toUpperCase();
     if(command==='STOP')return;
     const rows=items=>({kind:'list',prompt:'Choose an action',button:'Open menu',rows:items.map(([id,title])=>({id,title}))});
-    if(uploadedEvidenceNumber)return rows([['crop_photo','Upload crop photo'],['identity','Identity proof'],['crop_proof','Crop proof'],['land_record','Land record'],['policy','Policy document'],['receipt','Receipt'],['other','Other document']].map(([purpose,title])=>[`CLASSIFY ${uploadedEvidenceNumber} ${purpose}`,title]));
+    if(uploadedEvidenceNumber)return rows([['crop_photo','Crop photograph'],['identity','Identity proof'],['crop_proof','Crop proof'],['land_record','Land record'],['policy','Policy document'],['receipt','Receipt'],['other','Other document']].map(([purpose,title])=>[`CLASSIFY ${uploadedEvidenceNumber} ${purpose}`,title]));
     if(/^LANGUAGES(?: 2)?$/.test(command)){
         const page=command.endsWith(' 2')?LANGUAGES.slice(9):LANGUAGES.slice(0,9);
         return rows([...page.map(l=>[`LANGUAGE ${l.id}`,l.name]),command.endsWith(' 2')?['LANGUAGES','Back']:['LANGUAGES 2','More languages']]);
@@ -20,11 +20,12 @@ async function interaction(client,{actor,claim,input,reply,aiSuggestionId,upload
         ['FORM','Fill details'],['PROOFS','Photos and proof'],['REVIEW','Review details'],...(claim.farmer_phone===actor.id?[['PORTAL','Open website']]:[]),['LANGUAGES','Change language'],['HUMAN','Get human help'],['MENU 2','More actions']]);
     if(command==='MENU 2')return rows([['CHECKLIST','Preparation checklist'],['DOCUMENTS','Documents'],['TASKS','Tasks'],['PREFERENCES','Privacy and notifications'],['CASES','Your cases'],['NEW','New case'],['STATUS','Case status'],['APPEAL','Appeals'],['MENU 3','Help and settings'],['MENU','Back']]);
     if(command==='MENU 3')return rows([['PERMISSIONS','Permissions'],['CAPTURE','Camera task'],['SURVEY','Survey'],['PAYMENT','Payment'],['REPEAT','Repeat'],['SIMPLER','Simpler explanation'],['STOP','Stop replies'],['MENU','Back']]);
+    if(command==='EDIT')return rows([['EDIT crop','Crop'],['EDIT village','Village'],['EDIT date','Loss date'],['EDIT area','Affected area'],['EDIT policy','Policy document'],['REVIEW','Review details'],['MENU','Back']]);
     if(command==='DOCUMENTS')return rows([['PACK','Prepare pack'],['POLICY','Policy document'],['EVIDENCE','Photos and proof'],['MENU','Back']]);
     if(command==='PROOFS')return rows([['UPLOAD crop_photo','Upload crop photo'],['UPLOAD identity','Identity proof'],['UPLOAD crop_proof','Crop proof'],['UPLOAD land_record','Land record'],['UPLOAD policy','Policy document'],['UPLOAD receipt','Receipt'],['EVIDENCE','Photos and proof'],['MENU','Back']]);
     if(claim?.step==='review'&&claim.farmer_phone===actor.id&&['REVIEW','FORM','ACCEPT AI','UNKNOWN'].some(v=>command.startsWith(v))){
         const proposal=await ws.preview(client,actor,claim.id,'confirm',{});
-        return {kind:'buttons',prompt:'Review details',buttons:[{id:`APPROVE ACTION ${proposal.id}`,title:'Confirm details'},{id:'FORM',title:'Keep editing'},{id:'MENU',title:'Open menu'}]};
+        return {kind:'buttons',prompt:'Review details',buttons:[{id:`APPROVE ACTION ${proposal.id}`,title:'Confirm details'},{id:'EDIT',title:'Keep editing'},{id:'MENU',title:'Open menu'}]};
     }
     if(claim?.step==='policy')return {kind:'buttons',prompt:'Your next step',buttons:[{id:'UNKNOWN',title:'Policy unknown'},{id:'PROOFS',title:'Photos and proof'},{id:'MENU',title:'Open menu'}]};
     return {kind:'buttons',prompt:'Your next step',buttons:[{id:'FORM',title:'Fill details'},{id:'PROOFS',title:'Photos and proof'},{id:'MENU',title:'Open menu'}]};

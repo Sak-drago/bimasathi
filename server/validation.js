@@ -15,11 +15,12 @@ function url(value) {
     try { const u = new URL(value); if (u.protocol !== 'https:' || u.username || u.password) throw 0; return u.href; }
     catch { throw fail('Use a public HTTPS source URL.'); }
 }
-const MATERIAL = ['crop','village','lossDate','area','policy','scheme','state','district','season','parcel','sowingDate','peril','stage','insuredArea','farmerName'];
+const MATERIAL = ['crop','village','lossDate','area','policy','scheme','state','district','season','parcel','sowingDate','peril','stage','insuredArea','farmerName','damagePercent'];
 function field(key, value) {
     if (![...MATERIAL, 'story'].includes(key)) throw fail('Unknown case field.');
     if(key==='crop'&&require('./crop-names').genericCrop(value))throw fail('Please name the crop, such as wheat or rice. The word crop alone does not identify it.');
     if (key === 'policy' && (value === null || require('./locale-values').unknownPolicy(value))) return null;
+    if (key === 'damagePercent') { const n=Number(value);if(!Number.isInteger(n)||n<1||n>100)throw fail('Damage must be a whole percentage from 1 to 100.');return n; }
     if (['lossDate', 'sowingDate'].includes(key)) {
         const v = normalizeDate(value); if (!v) throw fail('Use a valid, non-future date: YYYY-MM-DD.'); return v;
     }

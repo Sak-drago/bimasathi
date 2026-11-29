@@ -6,8 +6,8 @@
   const L = window.BIMA_LANG, U = window.BimaUnderstand, lex = L.lexicon;
   const $ = id => document.getElementById(id);
   const safe = (fn, fb) => { try { return fn(); } catch { return fb; } };
-  const LANG_KEY = 'bimasathi-desk-language';
-  let lang = (l => (l === 'en' || l === 'hi') ? l : 'hi')(safe(() => localStorage.getItem(LANG_KEY), null));
+  const LANG_KEY = 'bimasathi-language';
+  let lang=window.BimaLanguage.value;let requestId=crypto.randomUUID();
   const t = (k, v = {}) => (L.text[lang][k] ?? L.text.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
   const code = () => L.speechCodes[lang];
   const form = $('report');
@@ -31,19 +31,9 @@
   }
 
   // ---------- speech ----------
-  function say(text) {
-    return new Promise(resolve => {
-      const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-      const v = voices.find(x => x.lang.toLowerCase().replace('_', '-') === code().toLowerCase()) || voices.find(x => x.lang.toLowerCase().startsWith(lang));
-      if (!v) return (window.BimaVoice ? window.BimaVoice.speak(text, lang) : Promise.resolve()).then(() => resolve());
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 0.95;
-      u.onend = u.onerror = resolve; speechSynthesis.speak(u);
-      setTimeout(resolve, 2500 + text.length * 100);
-    });
-  }
+  const say=text=>window.BimaVoice.speak(text,lang);
   const hush = () => { window.speechSynthesis?.cancel(); window.BimaVoice?.stop(); };
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const Recognition = window.BimaVoice?.Recognition;
   let rec = null;
   function listen() {
     if (!Recognition) { status(t('micUnsupported'), true); $('say').focus(); return; }
@@ -53,7 +43,7 @@
     let final = '';
     rec.onresult = e => { const r = e.results[e.results.length - 1]; $('say').value = r[0].transcript; if (r.isFinal) final = r[0].transcript; };
     rec.onend = () => { rec = null; $('mic').classList.remove('on'); $('mic').setAttribute('aria-pressed', 'false'); $('mic-label').textContent = t('desk_mic'); if (final.trim()) { $('say').value = ''; heard(final); } };
-    rec.onerror = () => {};
+    rec.onerror = () => {status(t('notHeard'),true);};
     $('mic').classList.add('on'); $('mic').setAttribute('aria-pressed', 'true'); $('mic-label').textContent = t('desk_listening');
     safe(() => rec.start());
   }
@@ -68,7 +58,10 @@
   function missing() { return FIELDS.filter(n => !F(n).value); }
   async function heard(text) {
     $('heard').hidden = false; $('heard').textContent = `“${text}”`;
+    const chosen=window.BimaLanguage.resolve(text);if(chosen){window.BimaLanguage.set(chosen);return;}
+    if(/^(?:slower|speak slowly|धीरे बोलो)$/iu.test(text)){window.BimaVoice.setSpeed(.75);return readList();}
     const toks = U.tokens(text);
+    if(text===t('desk_save'))return save();if(text===t('desk_clear'))return clear(true);if(text===t('desk_readList'))return readList();
     const has = words => toks.some(tok => words.some(w => tok === w || (!/^[\x00-\x7F]+$/.test(w) && tok.startsWith(w))));
     if (toks.length <= 3 && has(lex.saveWords)) return save();
     if (toks.length <= 3 && has(lex.clearWords)) return clear(true);
@@ -85,11 +78,12 @@
     if (p.damage) { set('damagePct', p.damage.pct); n++; }
     if (p.village) { set('village', p.village); n++; }
     let note = '';
-    if (p.area) {
+    if (p.area && p.area.acres!==null) {
       set('areaAcres', p.area.acres); n++;
       form.dataset.areaSaid = `${p.area.n} ${p.area.unit}`;
       if (p.area.unit !== 'acre') note = t('desk_convert', { n: p.area.n, unit: t('u_' + p.area.unit), acres: p.area.acres });
     }
+    if(p.area?.needsUnit){note=t('unitNeeded');}
     $('area-note').hidden = !note; $('area-note').textContent = note;
     if (!n) { status(t('desk_notUnderstood'), true); return say(t('desk_notUnderstood')); }
     const miss = missing();
@@ -102,9 +96,9 @@
   // ---------- save / clear ----------
   async function save() {
     const v = Object.fromEntries(FIELDS.map(n => [n, F(n).value.trim()]));
-    if (!v.crop || !v.lossAt || !v.village) { status(t('desk_needMore'), true); return say(t('desk_needMore')); }
+    if (!v.phone || !v.crop || !v.lossAt || !v.village) { status(t('desk_needMore'), true); return say(t('desk_needMore')); }
     const body = {
-      farmerName: v.farmerName || null, phone: v.phone || null, crop: v.crop, cause: v.cause || null, village: v.village,
+      requestId,farmerName: v.farmerName || null, phone: v.phone || null, crop: v.crop, cause: v.cause || null, village: v.village,
       lossAt: new Date(v.lossAt).getTime(), areaAcres: v.areaAcres ? Number(v.areaAcres) : null,
       damagePct: v.damagePct ? Number(v.damagePct) : null, areaSaid: form.dataset.areaSaid || null, lang,
     };
@@ -113,20 +107,20 @@
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || r.status);
       clear(false); justAdded = d.ref;
-      const line = t('desk_saved', { ref: d.ref }); status(line);
+      const line = t(d.pendingConsent?'consentPending':'received', { ref: d.ref }); status(line);
       await load();
-      return say(t('desk_saved', { ref: d.ref.split('').join(' ') }));
+      return say(line);
     } catch (e) { const line = t('desk_saveFailed', { why: e.message }); status(line, true); return say(line); }
   }
   function clear(announce) {
-    form.reset(); delete form.dataset.areaSaid; $('area-note').hidden = true; $('heard').hidden = true;
+    requestId=crypto.randomUUID();form.reset(); delete form.dataset.areaSaid; $('area-note').hidden = true; $('heard').hidden = true;
     for (const el of form.querySelectorAll('.filled')) el.classList.remove('filled');
     if (announce) { status(''); $('mic').focus(); }
   }
 
   // ---------- queue ----------
   let reports = [], justAdded = null;
-  const leftText = r => r.hoursLeft == null ? t('desk_noDate') : r.hoursLeft < 0 ? t('desk_passed') : t('desk_hours', { h: r.hoursLeft });
+  const leftText = r => r.hoursLeft == null ? t('deadlineUnknown') : r.hoursLeft < 0 ? t('desk_passed') : t('desk_hours', { h: r.hoursLeft });
   function render() {
     const list = $('list'); list.replaceChildren();
     if (!reports.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = t('desk_empty'); list.append(li); return; }
@@ -139,7 +133,7 @@
       const body = document.createElement('div');
       const h = document.createElement('h3'); h.textContent = `${r.farmerName || t('desk_viaChat')} · ${r.village || '—'}`;
       const p = document.createElement('p');
-      const bits = [r.crop && `${lex.cropIcons[r.crop] || ''} ${t('crop_' + r.crop)}`, r.cause && t('cause_' + r.cause),
+      const bits = [r.crop && `${lex.cropIcons[r.crop] || ''} ${(L.text[lang]['crop_'+r.crop] || r.crop)}`, r.cause && (L.text[lang]['cause_'+r.cause] || r.cause),
         r.areaAcres != null && `${r.areaAcres} ${t('u_acre')}${r.areaSaid && !/acre/.test(r.areaSaid) ? ` (${r.areaSaid.replace(/[a-z]+$/, u => L.text[lang]['u_' + u] || u)})` : ''}`, r.damagePct != null && `${r.damagePct}%`,
         r.lossAt && new Date(r.lossAt).toLocaleString(code(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean);
       p.textContent = bits.join(' · ');
@@ -148,6 +142,7 @@
         if (!text) continue; const s = document.createElement('span'); s.className = 'tag ' + cls; s.textContent = text; tags.append(s);
       }
       body.append(h, p, tags); li.append(left, body);
+      const open=document.createElement('a');open.href='/operator.html?case='+encodeURIComponent(r.ref);open.textContent=t('openCase');body.append(open);
       li.setAttribute('aria-label', `${leftText(r)}. ${h.textContent}. ${p.textContent}`);
       list.append(li);
     }
@@ -163,7 +158,7 @@
   async function readList() {
     const open = reports.filter(r => r.hoursLeft != null && r.hoursLeft >= 0).slice(0, 3);
     const lines = [t('desk_listIntro', { n: reports.length })].concat(open.map(r => t('desk_listItem', {
-      name: r.farmerName || t('desk_viaChat'), village: r.village || '', crop: r.crop ? t('crop_' + r.crop) : '', left: t('desk_hoursSpoken', { h: r.hoursLeft }) })));
+      name: r.farmerName || t('desk_viaChat'), village: r.village || '', crop: r.crop ? (L.text[lang]['crop_'+r.crop] || r.crop) : '', left: t('desk_hoursSpoken', { h: r.hoursLeft }) })));
     status(lines.join(' '));
     for (const line of lines) await say(line);
   }
@@ -175,7 +170,11 @@
   $('clear').addEventListener('click', () => clear(true));
   $('read').addEventListener('click', readList);
   $('refresh').addEventListener('click', load);
-  for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => { lang = b.dataset.lang; safe(() => localStorage.setItem(LANG_KEY, lang)); translate(); });
+  const switcher=document.querySelector('.lang-switch');switcher.replaceChildren();
+  for(const [id,name] of Object.entries(L.names)){const b=document.createElement('button');b.type='button';b.dataset.lang=id;b.lang=id;b.textContent=name;b.addEventListener('click',()=>window.BimaLanguage.set(id));switcher.append(b);}
+  window.addEventListener('bimasathi:language',e=>{lang=e.detail.language;hush();rec?.abort();translate();});
+  form.addEventListener('input',()=>{requestId=crypto.randomUUID();});
+
   document.addEventListener('keydown', e => { if (e.altKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); listen(); } if (e.key === 'Escape') { hush(); rec?.abort(); } });
   setInterval(load, 30000);
   translate();

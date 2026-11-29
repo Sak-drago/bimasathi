@@ -19,7 +19,7 @@ button, input, select { font: inherit; }
 .top-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ghost { color: var(--green); font-weight: 700; text-decoration: none; padding: 10px 12px; border-radius: 10px; }
 .ghost:hover { background: var(--ok-bg); }
-.lang-switch { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.lang-switch { display: flex; flex-wrap:wrap; max-width:42rem; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .lang-switch button { min-height: 44px; padding: 0 14px; border: 0; background: #fff; color: var(--ink); cursor: pointer; }
 .lang-switch button[aria-pressed="true"] { background: var(--green); color: #fff; }
 

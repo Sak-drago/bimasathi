@@ -27,6 +27,25 @@ async function deliverOutgoing(pool, config, job, dependencies = {}) {
             }
         }
     }
+    let textId = job.text_message_id;
+    const interactive=job.payload?.interactive;
+    const inlineInteraction=Boolean(interactive&&text.length<=1024);
+    const textParts=Array.isArray(job.text_parts)?[...job.text_parts]:[];
+    if(textId&&!textParts.length)textParts.push(textId);
+    const pieces=[];let remainder=text;
+    while(remainder.length){let end=Math.min(4096,remainder.length);if(end<remainder.length&&/[\uDC00-\uDFFF]/.test(remainder[end]))end--;pieces.push(remainder.slice(0,end));remainder=remainder.slice(end);}
+    if(!pieces.length)pieces.push('BimaSathi');
+    for(let i=textParts.length;i<pieces.length;i++){
+        const response=await send(config,`${config.phoneId}/messages`,{method:'POST',body:{messaging_product:'whatsapp',to:job.recipient,
+            ...(inlineInteraction?{type:'interactive',interactive:interactivePayload(interactive,pieces[i],lang)}:{type:'text',text:{body:pieces[i]}})}});
+        const id=response.messages?.[0]?.id;if(!id)throw failure('META_NO_RECEIPT');textParts.push(id);textId=textParts[0];
+        await pool.query('UPDATE outbox SET text_message_id=$2,text_parts=$3 WHERE id=$1',[job.id,textId,JSON.stringify(textParts)]);
+    }
+    if(interactive&&!inlineInteraction&&!job.interactive_message_id){
+        const response=await send(config,`${config.phoneId}/messages`,{method:'POST',body:{messaging_product:'whatsapp',to:job.recipient,type:'interactive',interactive:interactivePayload(interactive,'',lang)}});
+        const id=response.messages?.[0]?.id;if(!id)throw failure('META_NO_RECEIPT');
+        await pool.query('UPDATE outbox SET interactive_message_id=$2 WHERE id=$1',[job.id,id]);
+    }
     let mediaId = job.media_id, speechError;
     if (job.speech_requested && (!['hi','en'].includes(lang) ? translated : true) && !mediaId) {
         try {
@@ -46,22 +65,6 @@ async function deliverOutgoing(pool, config, job, dependencies = {}) {
             await pool.query('UPDATE outbox SET speech_error=$2 WHERE id=$1', [job.id,speechError]);
             if (job.attempts < 3 && !/NOT_CONFIGURED|401|402|403|LANGUAGE/.test(speechError)) throw error;
         }
-    }
-    let textId = job.text_message_id;
-    const interactive=job.payload?.interactive;
-    const inlineInteraction=Boolean(interactive&&text.length<=1024);
-    if (!textId) {
-        const response = await send(config, `${config.phoneId}/messages`, { method: 'POST', body: {
-            messaging_product: 'whatsapp', to: job.recipient,
-            ...(inlineInteraction?{type:'interactive',interactive:interactivePayload(interactive,text,lang)}:{type:'text',text:{body:text.slice(0,4096)}}),
-        } });
-        textId = response.messages?.[0]?.id; if (!textId) throw failure('META_NO_RECEIPT');
-        await pool.query('UPDATE outbox SET text_message_id=$2 WHERE id=$1', [job.id,textId]);
-    }
-    if(interactive&&!inlineInteraction&&!job.interactive_message_id){
-        const response=await send(config,`${config.phoneId}/messages`,{method:'POST',body:{messaging_product:'whatsapp',to:job.recipient,type:'interactive',interactive:interactivePayload(interactive,'',lang)}});
-        const id=response.messages?.[0]?.id;if(!id)throw failure('META_NO_RECEIPT');
-        await pool.query('UPDATE outbox SET interactive_message_id=$2 WHERE id=$1',[job.id,id]);
     }
     let finalId = textId;
     if (mediaId) {

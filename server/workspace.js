@@ -21,7 +21,7 @@ function canonical(value) {
     return value;
 }
 function digest(value) { return createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex'); }
-function materialHash(fields) { return digest(Object.fromEntries(v.MATERIAL.map(key=>[key,fields[key]===undefined?null:fields[key]]))); }
+function materialHash(fields) { return digest(Object.fromEntries(v.MATERIAL.filter(key=>key!=='damagePercent'||Object.hasOwn(fields,key)).map(key=>[key,fields[key]===undefined?null:fields[key]]))); }
 async function getCase(client, id, lock = false) {
     const found = await client.query(`SELECT c.*,f.display_name,f.language,f.preferences FROM cases c JOIN farmers f ON f.phone=c.farmer_phone WHERE c.id=$1${lock ? ' FOR UPDATE OF c' : ''}`, [id]);
     if (!found.rowCount) throw v.fail('Case not found.', 404);
@@ -78,14 +78,17 @@ async function bundle(client, actor, id) {
             acknowledged: official.some(e=>e.kind==='acknowledgement') } };
 }
 async function makeCase(client, actor, input) {
+    if(actor.kind==='operator'&&(!actor.verified||actor.disabled))throw v.fail('Operator verification is required.',403);
     if (actor.kind !== 'farmer' && !['admin','supervisor','operator'].includes(actor.role)) throw v.fail('Registration is not allowed.',403);
     const phone = actor.kind === 'farmer' ? actor.id : String(input.phone || '').replace(/\D/g,'');
-    if (!/^\d{8,15}$/.test(phone)) throw v.fail('Enter a valid international phone number.');
+    if (!/^\d{8,15}$/.test(phone) && !(actor.kind==='farmer' && /^web-[a-f0-9]{32}$/.test(phone))) throw v.fail('Enter a valid international phone number.');
     const existing = (await client.query('SELECT id FROM cases WHERE farmer_phone=$1 AND status<>\'Closed\' ORDER BY updated_at DESC',[phone])).rows;
     if (existing.length && !input.newCase) return {existing: existing.map(c=>c.id), message:'Existing case found. Open it, or explicitly choose a separate season/parcel case.'};
     await client.query('INSERT INTO farmers(phone,display_name) VALUES($1,$2) ON CONFLICT(phone) DO NOTHING',[phone, v.text(input.name || 'Farmer','Name',100)]);
     const id = `CLM-${randomUUID().slice(0,8).toUpperCase()}`;
-    await client.query('INSERT INTO cases(id,farmer_phone) VALUES($1,$2)',[id,phone]);
+    const initialFields={};for(const [key,value] of Object.entries(input.initialFields || {}))initialFields[key]=v.field(key,value);
+    await client.query('INSERT INTO cases(id,farmer_phone,fields) VALUES($1,$2,$3)',[id,phone,initialFields]);
+    for(const [key,value] of Object.entries(initialFields))await client.query("INSERT INTO case_fields(case_id,key,value,source_type,source_text,entered_by) VALUES($1,$2,$3,'registration','Unconfirmed intake at case registration',$4)",[id,key,JSON.stringify(value),actorId(actor)]);
     const claim = await getCase(client,id,true);
     if (actor.kind === 'operator') {
         await client.query(`INSERT INTO case_consents(id,case_id,kind,grantee,requested_by,scopes,expires_at) VALUES($1,$2,'operator',$3,$4,$5,now()+interval '7 days')`,

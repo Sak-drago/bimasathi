@@ -12,8 +12,8 @@
     s = s.replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯]/g,
       ch => String(ch.charCodeAt(0) - DIGITS.find(b => ch.charCodeAt(0) >= b && ch.charCodeAt(0) <= b + 9)));
     s = s.replace(/(\d)\s*%/g, '$1 %');
-    s = s.replace(/(\d)([^\d\s.,%])/gu, '$1 $2'); // "2acre" -> "2 acre"
-    return s.replace(/[.,!?;:"'()\[\]|।॥]/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/(\d)([^\d\s.,%\-/])/gu, '$1 $2'); // Preserve dates and decimal quantities.
+    return s.replace(/(?<!\d)\.|\.(?!\d)|[,!?;:"'()\[\]|।॥]/g, ' ').replace(/\s+/g, ' ').trim();
   }
   const tokens = text => norm(text).split(' ').filter(Boolean);
 
@@ -32,8 +32,14 @@
   }
   const hasAny = (toks, words) => words.some(w => indexOfWord(toks, w) >= 0);
   function findKey(toks, map) {
-    for (const [key, words] of Object.entries(map)) if (hasAny(toks, words)) return key;
-    return null;
+    const hits = [];
+    for (const [key, words] of Object.entries(map)) for (const w of words) {
+      const i = indexOfWord(toks, w); if (i < 0) continue;
+      const negative = /^(not|no|nahi|nahin|नहीं|नही|नको|नाही|ਨਹੀਂ|নয়|নেই|નથી|ಅಲ್ಲ|இல்லை|కాదు|അല്ല|ନୁହେଁ)$/u;
+      if (negative.test(toks[i-1] || '') || /^(a|the)$/u.test(toks[i-1] || '') && negative.test(toks[i-2] || '') || negative.test(toks[i + norm(w).split(' ').length] || '')) continue;
+      hits.push({ key, i });
+    }
+    return hits.sort((a,b) => b.i - a.i)[0]?.key || null;
   }
 
   function numberAt(tok, lex) {
@@ -44,15 +50,17 @@
 
   function parseArea(toks, lex, lang) {
     for (const [unit, def] of Object.entries(lex.units)) {
-      for (const w of def.words) {
+      for (const w of def.words.flatMap(w=>isLatin(w)?[w,w+'s']:[w])) {
         const i = indexOfWord(toks, w);
         if (i < 0) continue;
         // number is one or two words before the unit ("2 acre", "do bigha", "dhai kille")
         let n = null;
         for (let k = i - 1; k >= Math.max(0, i - 2) && n === null; k--) n = numberAt(toks[k], lex);
-        if (n === null) continue;
-        const per = def.acres ?? lex.bighaAcres[lang] ?? 0.625;
-        return { n, unit, acres: Math.round(n * per * 100) / 100, confirm: Boolean(def.confirm && unit !== 'acre') };
+        if (!(n > 0) || numberAt(toks[i - 2], lex) !== null && numberAt(toks[i - 1], lex) !== null) continue;
+        // A local unit never acquires a conversion merely from the UI language.
+        const per = unit === 'acre' ? 1 : unit === 'hectare' ? 2.4710538147 : null;
+        return { n, unit, acres: per === null ? null : Math.round(n * per * 1000000) / 1000000,
+          needsUnit: per === null, confirm: unit !== 'acre' };
       }
     }
     return null;
@@ -77,6 +85,12 @@
   }
 
   function parseDate(toks, lex, now) {
+    const explicit = toks.join(' ').match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b|\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/u);
+    if (explicit) {
+      const [y,m,d] = explicit[1] ? explicit.slice(1,4).map(Number) : [Number(explicit[6]),Number(explicit[5]),Number(explicit[4])];
+      const date = new Date(y,m-1,d); if (date.getFullYear() !== y || date.getMonth() !== m-1 || date.getDate() !== d || date.getTime() > now) return null;
+      return { ms:date.getTime(), exactDate:true, timeKnown:false };
+    }
     const night = hasAny(toks, lex.nightWords);
     let daysAgo = null, dayOfMonth = null;
     for (const [d, words] of lex.days) if (daysAgo === null && hasAny(toks, words)) daysAgo = d;
@@ -87,12 +101,12 @@
     }
     const d = new Date(now);
     if (daysAgo !== null) d.setDate(d.getDate() - daysAgo);
-    else if (dayOfMonth !== null) { d.setDate(dayOfMonth); if (d.getTime() > now) d.setMonth(d.getMonth() - 1); }
+    else if (dayOfMonth !== null) return null; // Ask for month/year; never invent them.
     else return null;
     // Countdown safety: without a time, assume the loss started at the very start of the day,
     // so we never show MORE hours than the farmer really has.
     d.setHours(night ? 20 : 0, 0, 0, 0);
-    return { ms: d.getTime(), daysAgo, night };
+    return { ms: d.getTime(), daysAgo, night, timeKnown:false };
   }
 
   // True for words that carry farm meaning (crop, cause, unit, day, number...), so they are never
@@ -109,10 +123,13 @@
     walk(g); const res = out.filter(w => w.length > 1); flatCache.set(g, res); return res;
   }
   function parseVillage(toks, lex, { direct = false } = {}) {
+    if (unknown(toks.join(' '))) return null;
+    if(direct && (toks.length>6 || /^(?:why|how|what|can|please|क्या|क्यों|कैसे)$/u.test(toks[0])))return null;
     const skip = t => lex.stopWords.includes(t) || lex.villageWords.some(w => tokenHit(t, w)) || /^\d/.test(t) || (!direct && isFarmWord(t, lex));
     const pretty = t => isLatin(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
-    if (direct) { // answer to "which village?": take the first real words
-      const kept = toks.filter(t => !skip(t) && !lex.yes.includes(t)).slice(0, 2);
+    if(direct){const marker=toks.findIndex(t=>lex.villageWords.some(w=>tokenHit(t,w)));if(marker>=0){const after=toks.slice(marker+1).filter(t=>!skip(t)&&!['to','is','hai','है','को'].includes(t));if(after.length)return after.map(pretty).join(' ');}}
+    if (direct) { // A direct name is retained whole, including multiword villages.
+      const kept = toks.filter(t => !skip(t) && !lex.yes.includes(t));
       return kept.length ? kept.map(pretty).join(' ') : null;
     }
     for (let i = 0; i < toks.length; i++) {
@@ -126,12 +143,12 @@
 
   function parse(text, { lex, lang = 'hi', now = Date.now(), field = null } = {}) {
     const toks = tokens(text), out = {};
+    if (unknown(text)) return out;
     const crop = findKey(toks, lex.crops); if (crop) out.crop = crop;
     const cause = findKey(toks, lex.causes); if (cause) out.cause = cause;
     const date = parseDate(toks, lex, now); if (date) out.date = date;
     const area = parseArea(toks, lex, lang); if (area) out.area = area;
-    // a bare number answering "how much land?" means acres
-    if (!area && field === 'area') { const n = toks.map(t => numberAt(t, lex)).find(v => v !== null); if (n) out.area = { n, unit: 'acre', acres: n, confirm: false }; }
+    // A bare number has no unit. The next prompt asks for an explicit unit.
     const damage = parseDamage(toks, lex); if (damage) out.damage = damage;
     if (!damage && field === 'damage') { const n = toks.map(Number).find(v => v > 0 && v <= 100); if (n) out.damage = { pct: n }; }
     const village = parseVillage(toks, lex, { direct: field === 'village' }); if (village) out.village = village;
@@ -144,10 +161,12 @@
     const toks = tokens(text);
     const hit = list => list.some(w => toks.some(t => isLatin(w) ? t === w : (w.length < 3 ? t === w : t.startsWith(w))));
     if (hit(lex.no)) return 'no';
-    if (hit(lex.yes)) return 'yes';
+    const acknowledgements=new Set([...lex.yes.flatMap(w=>tokens(w)),'please','correct','right','okay','ok','hai','है','जी','सही','बिल्कुल']);
+    if (hit(lex.yes) && toks.every(t=>acknowledgements.has(t))) return 'yes';
     return null;
   }
-  const intent = (text, lex) => findKey(tokens(text), lex.intents);
+  const unknown = text => /(?:\b(?:i (?:do not|don't) know|unknown|not sure|pata nahi|malum nahi)\b|पता नहीं|पता नही|मालूम नहीं|माहित नाही|জানি না|ખબર નથી|ಗೊತ್ತಿಲ್ಲ|தெரியாது|తెలియదు|അറിയില്ല|ਜਾਣਕਾਰੀ ਨਹੀਂ|ଜାଣିନାହିଁ)/iu.test(String(text));
+  const intent = (text, lex) => /^(?:report (?:crop )?loss|start (?:a )?(?:new )?(?:claim|report)|fill (?:the )?form)$/iu.test(norm(text)) ? 'report' : findKey(tokens(text), lex.intents);
   const fieldNamed = (text, lex) => findKey(tokens(text), lex.fieldWords);
   const navTarget = (text, lex) => findKey(tokens(text), lex.nav);
   function scriptLang(text, lex) {
@@ -186,6 +205,6 @@
     if (first.length >= 1 && first.length <= 3 && first.every(t => !farmWord(t))) out.name = first.map(pretty).join(' ');
     return out;
   }
-  const api = { norm, tokens, parse, parsePerson, answer, intent, fieldNamed, navTarget, scriptLang };
+  const api = { norm, tokens, parse, parsePerson, answer, intent, fieldNamed, navTarget, scriptLang, unknown };
   if (typeof module !== 'undefined') module.exports = api; else root.BimaUnderstand = api;
 })(typeof window !== 'undefined' ? window : globalThis);

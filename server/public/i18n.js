@@ -10,11 +10,11 @@
     function text(value){const source=canonical(value);return dictionary[source] || english[source] || value;}
     function translate(value){const source=canonical(value);if(dictionary[source])return dictionary[source];
         return String(value).split(/(\s*[·:\n|]\s*|\b\d+(?:\.\d+)?[.)]?\s*)/u).map(part=>dictionary[canonical(part)] || part).join('');}
-    async function localize(value,route='/api/voice'){
+    async function localize(value,route='/api/voice',{signal}={}){
         const source=String(value||'');if(!source)return source;
         const exact=text(source);if(exact!==source||selected==='en'&& !/[\u0900-\u0dff]/u.test(source))return exact;
         const key=selected+'|'+source;if(translatedCache.has(key))return translatedCache.get(key);
-        const response=await fetch(route+'/localize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:source,language:selected})});
+        const response=await fetch(route+'/localize',{method:'POST',headers:{'Content-Type':'application/json','X-Bimasathi-Actor':document.body.dataset.mode || ''},body:JSON.stringify({text:source,language:selected}),signal});
         const data=await response.json();if(!response.ok)throw new Error(data.error||'Translation unavailable.');translatedCache.set(key,data.text);return data.text;
     }
     function apply(root=document.body){
@@ -40,21 +40,22 @@
         }
     }
     function schedule(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>apply());}
-    async function setLanguage(id,{persist=true,emit=true}={}){
+    async function setLanguage(id,{persist=true,emit=true,userSelected=persist}={}){
         if(!manifest.languages.some(l=>l.id===id))return false;
         const current=++generation;
         const response=await fetch(`/locales/${id}.json`);if(!response.ok)throw new Error('Language translation is unavailable.');const result=await response.json();
         if(current!==generation)return false;dictionary=result;selected=id;document.documentElement.lang=id;
         if(persist)try{localStorage.setItem('bimasathi-language',id);}catch{}
         const selector=document.getElementById('site-language');if(selector)selector.value=id;
-        apply();if(emit)window.dispatchEvent(new CustomEvent('bimasathi:language',{detail:{language:id,userSelected:persist}}));return true;
+        apply();if(emit)window.dispatchEvent(new CustomEvent('bimasathi:language',{detail:{language:id,userSelected}}));return true;
     }
-    function resolveLanguageCommand(value){const input=normalize(value).normalize('NFC').toLowerCase().replace(/[.!?।॥]+$/u,'');
+    function resolveLanguageCommand(value){const shared=window.BimaLanguage?.resolve(value);if(shared)return shared;if(String(value).trim().toLowerCase()==='hi')return;const input=normalize(value).normalize('NFC').toLowerCase().replace(/[.!?।॥]+$/u,'');
         for(const item of manifest.languages)for(const name of [item.id,item.english.toLowerCase(),item.name,...(manifest.languageAliases[item.id]||[])]){
             if(input===name)return item.id;
             if(input.includes(name)&&input.length<100&&/(?:language|speak|talk|switch|change|use |भाषा|बोल|बात|करो|करें|বাংল|বল|कथा|कथ|मराठीत|मला|பேச|மொழி|మాట్లా|భాష|ಮಾತನಾ|ಭಾಷೆ|സംസാരി|ഭാഷ|બોલ|ભાષા|ਬੋਲ|ਭਾਸ਼ਾ|କୁହ|ଭାଷା)/u.test(input))return item.id;
         }
     }
+    window.addEventListener('bimasathi:language',event=>{if(event.detail.language!==selected)setLanguage(event.detail.language,{persist:false,emit:false}).catch(()=>{});});
     const ready=(async()=>{
         const [m,en]=await Promise.all([fetch('/locales/manifest.json'),fetch('/locales/en.json')]);if(!m.ok||!en.ok)return;
         manifest=await m.json();english=await en.json();if(!manifest.languages.some(l=>l.id===selected))selected='en';

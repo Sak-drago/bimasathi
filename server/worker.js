@@ -27,8 +27,8 @@ function startWorker(pool, config) {
                             const media = await downloadMedia(config, job.payload.media?.id);
                             const farmer = (await pool.query('SELECT language,language_selected FROM farmers WHERE phone=$1', [job.sender])).rows[0];
                             let detected;
-                            text = await transcribe({...config,autoDetectVoiceLanguage:!farmer?.language_selected,onVoiceLanguage:id=>{detected=id;}}, media.buffer, farmer?.language || 'hi');
-                            if(detected)await pool.query('UPDATE farmers SET language=$2,language_selected=true WHERE phone=$1',[job.sender,detected]);
+                            text = await transcribe({...config,autoDetectVoiceLanguage:true,onVoiceLanguage:id=>{detected=id;}}, media.buffer, farmer?.language || 'hi');
+                            if(detected&&!farmer?.language_selected)await pool.query('UPDATE farmers SET language=$2,language_selected=true WHERE phone=$1',[job.sender,detected]);
                             await pool.query('UPDATE inbox SET transcript=$2 WHERE id=$1', [job.id, text]);
                         } catch (error) {
                             // Retry transient provider failures; permanent/last-attempt
@@ -38,10 +38,12 @@ function startWorker(pool, config) {
                             text = '';
                         }
                     } else if (['image', 'document'].includes(job.payload.type)) {
-                        const media = await downloadMedia(config, job.payload.media?.id);
-                        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-                        if (!allowed.includes(media.mimeType)) throw Object.assign(new Error('Unsupported evidence format'), { code: 'MEDIA_FORMAT' });
-                        mediaRecord = { buffer:media.buffer, mimeType:media.mimeType };
+                        try{
+                            const media = await downloadMedia(config, job.payload.media?.id);
+                            const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+                            if (!allowed.includes(media.mimeType)) throw Object.assign(new Error('Unsupported evidence format'), { code: 'MEDIA_FORMAT' });
+                            mediaRecord = { buffer:media.buffer, mimeType:media.mimeType };
+                        }catch(error){if(/^MEDIA_(SIZE|FORMAT|HOST)$|^META_(400|401|403|404)$/.test(error.code || ''))job.media_error=error.code;else throw error;}
                     }
                     let aiPlan;
                     if(job.payload.type==='text'){

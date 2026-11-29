@@ -43,10 +43,25 @@ Send `PORTAL` for a private farmer website link or `CAPTURE` for a camera task. 
 
 ## Verification
 
+The farmer chat and voice desk now create and read the same `CLM-...` cases as WhatsApp and the detailed forms. The old `voice_reports` rows remain stored as historical/demo records; they are not silently reassigned to farmers or exposed through the consent-controlled queue.
+
+Start at `/chat.html`. An anonymous browser receives a private HttpOnly session. After saving, choose **Continue this case on WhatsApp**, open the generated link and send its prefilled `CONNECT` message from the farmer's WhatsApp. The one-use link expires after 30 minutes. This connects the existing case and its original evidence to that number. Operators still need farmer-approved consent; readonly accounts cannot register reports. Existing private website links and forms continue to work.
+
+Voice input/output uses the existing Sarvam settings on all pages: `SARVAM_API_KEY`, `VOICE_ENABLED=true`, `SPEECH_OUTPUT_ENABLED=true`, and `AI_ENABLED=true` with `SARVAM_CHAT_MODEL=sarvam-105b` for interpretation. No new provider key is required. Recognition detects the input language; an explicit spoken/menu language choice controls replies and is remembered. HTTPS and microphone/camera permission are required. The recorder stops after a speech pause, another mic press, or its duration limit. Speech and AI interpretation require a network connection.
+
+The browser retains unsent originals in IndexedDB and caches only the public application shell for offline reloads. API responses, private links and farmer files are never put in the service-worker cache. Saved-on-phone, queued, attachments-pending and server-received receipts are distinct. Stable draft/request/upload IDs prevent retry duplication; conflicting changes require a fresh review. A local save is not official submission. Clear browser data only after pending work has been received, particularly on a shared phone.
+
+Area decimals are preserved; acres/hectares must be explicit. Local units are not converted from a language preference. Partial dates remain unanswered. Corrections take priority over confirmation. The timer is shown only when a verified case rule supplies a deadline. Camera quality indicators remain advisory and gallery import time is not represented as original capture time.
+
 ```powershell
 npm.cmd test
-node scripts/docker-selfhost.js exec -T -e RUN_DB_TESTS=1 -e RUN_AUDIO_TESTS=1 app npm test
+npm.cmd run test:browser
+node scripts/docker-selfhost.js run --rm --no-deps -e RUN_DB_TESTS=1 -e RUN_DOCUMENT_TESTS=1 -e RUN_AUDIO_TESTS=1 app npm test
 ```
+
+The browser suite needs the development dependencies and Playwright Chromium (`npx.cmd playwright install chromium` on a fresh checkout). It uses an isolated mock API and synthetic microphone/audio; it never contacts Meta or a paid model. A custom installed Chromium can be selected with `PLAYWRIGHT_CHROMIUM_PATH`. Regenerate voice-desk translations after dictionary changes with `node scripts/build-desk-copy.js`.
+
+Apply these additive migrations and application changes with `npm.cmd run docker:up`. This preserves the existing database/evidence volumes and running tunnel. Real handset permissions, rural noise/dialect recognition and pronunciation still need physical-device/native-speaker acceptance checks; passing mocked-provider tests does not certify those.
 
 The integration suite uses a unique disposable PostgreSQL schema and removes only that schema. It never sends WhatsApp messages. The production database and evidence use persistent named volumes. `docker:down` retains them; do not use `down -v` unless you intend to erase application data.
 

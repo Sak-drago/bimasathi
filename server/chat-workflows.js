@@ -35,6 +35,9 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     const state=claim.chat_state || {};
     const clear=()=>client.query("UPDATE cases SET chat_state='{}' WHERE id=$1",[claim.id]);
     const apply=(action,payload)=>ws.apply(client,actor,claim,action,payload);
+    const edit=t.match(/^EDIT\s+(crop|village|date|area|policy)$/iu);
+    if(edit){const step=edit[1].toLowerCase();await client.query('UPDATE cases SET step=$2,chat_state=$3 WHERE id=$1',[claim.id,step,{...state,flow:'intake',editField:step}]);return result(say(`Please give the corrected ${step}. Your previous value is kept until a valid replacement is saved.`,`सही ${step} बताइए। नया सही मान मिलने तक पिछली जानकारी सुरक्षित है।`));}
+    if(upper==='EDIT')return result(say('Choose the field to correct below, or say EDIT followed by CROP, VILLAGE, DATE, AREA or POLICY.','नीचे सुधारने की जानकारी चुनें या EDIT और CROP, VILLAGE, DATE, AREA या POLICY कहें।'));
     if(upper==='FORM'){
         const fields=claim.fields;const missing=[['story','story'],['crop','crop'],['village','village'],['lossDate','date'],['area','area']].find(([key])=>!fields[key]);
         const step=missing?missing[1]:Object.hasOwn(fields,'policy')?'review':'policy';
@@ -48,7 +51,7 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     const classify=t.match(/^CLASSIFY\s+(\d+)\s+(crop_photo|identity|crop_proof|land_record|policy|receipt|other)$/iu);
     if(classify){const b=await ws.bundle(client,actor,claim.id);const file=b.evidence[Number(classify[1])-1];if(!file)throw fail('Choose an existing evidence number.');await apply('evidence_classify',{id:file.id,purpose:classify[2].toLowerCase()});return result(say('Document purpose saved. This does not verify identity, crop ownership or insurance eligibility.','दस्तावेज़ का प्रकार सुरक्षित है। इससे पहचान, फसल के अधिकार या बीमा पात्रता की पुष्टि नहीं होती।'));}
     if(upper==='CANCEL') {await clear();return result(say('Pending interview cancelled. Your saved case remains. Send MENU.','अभी का सवाल रद्द है। आपका केस सुरक्षित है। MENU भेजें।'));}
-    if(upper==='MENU'||upper==='HELP'){if(state.flow==='intake')await clear();return result(say('Choose an action below. You can keep speaking or use Fill details for the guided form.','नीचे काम चुनें। अपनी बात बोल सकते हैं या सवालों के साथ जानकारी भरने के लिए Fill details चुनें।'));}
+    if(upper==='MENU'||upper==='HELP'){await clear();return result(say('Choose an action below. You can keep speaking or use Fill details for the guided form.','नीचे काम चुनें। अपनी बात बोल सकते हैं या सवालों के साथ जानकारी भरने के लिए Fill details चुनें।'));}
     if(upper==='MENU 2'||upper==='MENU 3')return result(say('Choose another action from the list. Your saved details remain unchanged.','सूची से अगला काम चुनें। सुरक्षित जानकारी नहीं बदली है।'));
     if(upper==='DOCUMENTS'){const b=await ws.bundle(client,actor,claim.id);return result(say(b.documents.length?'Your saved document versions are available in your private website. Choose a preparation action below.':'No documents prepared yet. Choose a preparation action below.',b.documents.length?'आपके दस्तावेज़ निजी वेबसाइट में सुरक्षित हैं। नीचे तैयारी का काम चुनें।':'अभी दस्तावेज़ नहीं बना है। नीचे तैयारी का काम चुनें।'));}
     if(upper==='SIMPLER') return result(say('Your case is saved here. Saving is not official reporting. Confirm your crop, loss date, area and policy. Get help from the official channel promptly. Send CHECKLIST to see the next step.','आपका केस यहाँ सुरक्षित है। इसे सुरक्षित करना सरकारी या बीमा रिपोर्ट करना नहीं है। फसल, तारीख, क्षेत्र और पॉलिसी जाँचें। अधिकृत चैनल से जल्दी मदद लें। अगला काम जानने के लिए CHECKLIST भेजें।'));

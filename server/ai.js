@@ -81,6 +81,10 @@ function validateResult(result, source, sources = [], attached = false) {
             const literal=quote.match(/\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4}/u)?.[0];
             if(literal&&require('./conversation').normalizeDate(literal)!==item.value){warnings.push('The proposed date does not match the quoted date; please clarify.');continue;}
         }
+        if(item.key==='damagePercent'){
+            const quote=require('./locale-values').digits(item.quote);
+            if(!/(?:%|percent|प्रतिशत|टक्के|শতাংশ|ટકા|ಶೇಕಡ|சதவீத|శాతం|ശതമാന|ਫ਼ੀਸਦੀ|ପ୍ରତିଶତ)/iu.test(quote)||!quote.match(/\d+/g)?.some(n=>Number(n)===Number(item.value))){warnings.push('Please state the damage percentage explicitly; appearance is not a measurement.');continue;}
+        }
         try { fields[item.key] = v.field(item.key, item.value); quotes[item.key] = item.quote; }
         catch { warnings.push(`Clarify ${item.key}: ${item.quote.slice(0, 150)}`); }
     }

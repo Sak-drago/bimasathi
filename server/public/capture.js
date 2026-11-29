@@ -26,3 +26,5 @@ $('capture-command-form').addEventListener('submit',event=>{event.preventDefault
 window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
 window.addEventListener('offline',()=>show('इंटरनेट बंद है। न भेजी गई फोटो सर्वर को नहीं मिली। / Offline; unsent photos are not received.',true));
 (async()=>{try{const response=await fetch(`/api/capture/${token}`);const result=await response.json();if(!response.ok)throw new Error(result.error);caseId=result.caseId;await window.BimaSathiVoice?.init(`/api/capture/${token}/voice`);$('case-label').textContent=caseId;$('connection').textContent='निजी लिंक चालू है। कैमरा और फाइल के लिए आपकी अनुमति जरूरी है। / Private link active. Camera access needs your permission.';$('capture-workspace').hidden=false;await pending();}catch(error){$('connection').textContent=`${error.message} WhatsApp पर CAPTURE भेजकर नया लिंक लें। / Send CAPTURE on WhatsApp for a fresh link.`;}})();
+
+window.BimaSathiCapture={command};

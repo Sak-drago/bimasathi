@@ -32,9 +32,10 @@
       const torch = el('button', 'sc-soft', '🔦 ' + t('torch')); torch.type = 'button'; torch.hidden = true;
       const shutter = el('button', 'sc-shutter'); shutter.type = 'button'; shutter.setAttribute('aria-label', t('capture'));
       const retake = el('button', 'sc-soft', '↺ ' + t('retake')); retake.type = 'button'; retake.hidden = true;
-      actions.append(torch, shutter, retake);
+      const voice=el('button','sc-soft','🎤');voice.type='button';voice.setAttribute('aria-label',t('micLabel'));
+      actions.append(torch, shutter, retake,voice);
       // Our own translated button instead of the browser's English "Choose file".
-      const pick = el('label', 'sc-pick'); const file = el('input'); file.type = 'file'; file.accept = 'image/*';
+      const pick = el('label', 'sc-pick'); const file = el('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp';
       pick.append(el('span', '', '🖼️ ' + t('pickFile')), file);
       const err = el('p', 'sc-err'); err.hidden = true;
       const work = el('canvas'); work.hidden = true;
@@ -44,12 +45,13 @@
 
       // ---------- state ----------
       let stream = null, track = null, loop = null, timer = null, prevGray = null, goodRun = 0, idx = 0, paused = false;
-      let orient = null, lastSpoken = '', lastSpokenAt = 0, torchOn = false, place = null, done = false;
+      let orient = null, lastSpoken = '', lastSpokenAt = 0, torchOn = false, place = null, done = false,recognition=null;
       const photos = [];
       const onOrient = e => { if (e.beta != null) orient = { beta: e.beta, gamma: e.gamma }; };
 
       function finish(result) {
         if (done) return; done = true;
+        recognition?.abort();window.BimaVoice?.stop();
         clearInterval(loop); clearTimeout(timer);   // no timer survives closing (QA bug #4)
         if (stream) for (const tr of stream.getTracks()) tr.stop();
         window.removeEventListener('deviceorientation', onOrient);
@@ -64,7 +66,7 @@
 
       function speak(key, { force = false } = {}) {
         const now = Date.now();
-        if (!force && (key === lastSpoken || now - lastSpokenAt < 2500 || window.speechSynthesis?.speaking)) return;
+        if (window.BimaVoice?.recording || !force && (key === lastSpoken || now - lastSpokenAt < 2500)) return;
         lastSpoken = key; lastSpokenAt = now; say(t(key), { interrupt: force });
       }
       function showShot() {
@@ -117,9 +119,11 @@
         keep(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92)), 'camera');
       }
       function keep(blob, origin) {
+        if(!blob){paused=false;err.textContent=t('camDenied');err.hidden=false;return;}
         paused = true;
+        if(photos[idx]?.url)URL.revokeObjectURL(photos[idx].url);
         const url = URL.createObjectURL(blob);
-        photos[idx] = { kind: shots[idx], blob, url, at: Date.now(), place, origin };
+        photos[idx] = { kind: shots[idx], blob, url, at: Date.now(), place:origin==='camera'?place:null, origin };
         frozen.src = url; frozen.hidden = false; retake.hidden = false; shutter.disabled = true;
         const last = idx === shots.length - 1;
         const line = last ? t('taken') : `${t('taken')} ${t('nextShot', { shot: t('shot_' + shots[idx + 1]) })}`;
@@ -127,25 +131,38 @@
         clearTimeout(timer);
         timer = setTimeout(() => { if (last) finish(photos.slice()); else { idx++; showShot(); } }, ADVANCE_MS);
       }
-      retake.addEventListener('click', () => { clearTimeout(timer); photos[idx] = undefined; showShot(); });
+      retake.addEventListener('click', () => { clearTimeout(timer);if(photos[idx]?.url)URL.revokeObjectURL(photos[idx].url);photos[idx] = undefined; showShot(); });
+      voice.addEventListener('click',()=>{
+        if(recognition){recognition.stop();return;}
+        recognition=new window.BimaVoice.Recognition();voice.setAttribute('aria-pressed','true');
+        recognition.onresult=event=>{
+          const text=event.results[0][0].transcript.trim().replace(/[.!?।॥]+$/u,'').toLowerCase();
+          if([t('capture').toLowerCase(),'take photo','capture','फोटो लो','फोटो लें'].includes(text))snap();
+          else if([t('retake').toLowerCase(),'retake','take again','दोबारा लें'].includes(text))retake.click();
+          else if([t('back').toLowerCase(),'back','cancel','वापस'].includes(text))finish(null);
+          else {guide.textContent=t('capture')+' / '+t('retake')+' / '+t('back');say(guide.textContent);}
+        };
+        recognition.onerror=()=>{err.textContent=t('notHeard');err.hidden=false;};
+        recognition.onend=()=>{recognition=null;voice.setAttribute('aria-pressed','false');};recognition.start();
+      });
       shutter.addEventListener('click', snap);
       torch.addEventListener('click', () => { torchOn = !torchOn; safe(() => track.applyConstraints({ advanced: [{ torch: torchOn }] })); torch.setAttribute('aria-pressed', String(torchOn)); });
       // Gallery photo: pause the live loop so it cannot overwrite the result (QA bug #5).
       file.addEventListener('change', async () => {
         const f = file.files[0]; file.value = ''; if (!f) return;
         paused = true; clearTimeout(timer);
-        const img = await safe(() => createImageBitmap(f), null);
+        let img;try{img=await createImageBitmap(f);}catch{err.textContent=t('camDenied');err.hidden=false;paused=!stream;return;}
         if (img) { prevGray = null; const p = problemOf(measure(img, 240, 180), null);
-          if (p) { guide.textContent = t(p); guide.classList.remove('good'); say(t(p)); paused = !stream; return; } }
+          img.close?.();if (p) { guide.textContent = t(p); guide.classList.remove('good'); say(t(p)); paused = !stream; return; } }
         keep(f, 'gallery');
       });
 
       // ---------- start ----------
       (async () => {
         const D = window.DeviceOrientationEvent;
-        if (D && typeof D.requestPermission === 'function') await safe(() => D.requestPermission(), null);
+        if (D && typeof D.requestPermission === 'function') {try{await D.requestPermission();}catch{/* Orientation is optional. */}}
         window.addEventListener('deviceorientation', onOrient);
-        navigator.geolocation?.getCurrentPosition(p => { place = { lat: p.coords.latitude, lon: p.coords.longitude }; }, () => {}, { enableHighAccuracy: true, timeout: 15000 });
+        // Location is not collected implicitly. Imported images have unknown capture provenance.
         showShot();
         try {
           stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } });

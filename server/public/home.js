@@ -31,7 +31,8 @@
     $('mock-area').textContent = `2 ${t('u_acre')}`;
     langButtons($('lang-list')); langButtons($('sheet-list'));
   }
-  function set(id) { lang = id; safe(() => localStorage.setItem(KEY, id)); render(); window.dispatchEvent(new StorageEvent('storage', { key: KEY })); }
+  function set(id) {lang=id;window.BimaLanguage.set(id);render();}
+  window.addEventListener('bimasathi:language',e=>{lang=e.detail.language;render();});
   $('lang-btn').addEventListener('click', () => $('lang-sheet').showModal());
   render();
 })();

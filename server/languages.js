@@ -19,8 +19,11 @@ function language(value = 'hi') {
     return LANGUAGES.find(item => item.id === (key === 'or' ? 'od' : key));
 }
 const ALIASES={hi:['hindi','हिंदी','हिन्दी','हिन्दी भाषा'],en:['english','अंग्रेजी','अंग्रेज़ी','इंग्लिश'],bn:['bengali','bangla','বাংলা','বাংলায়'],gu:['gujarati','ગુજરાતી','ગુજરાતીમાં'],kn:['kannada','ಕನ್ನಡ','ಕನ್ನಡದಲ್ಲಿ'],mr:['marathi','मराठी','मराठीत'],pa:['punjabi','ਪੰਜਾਬੀ','ਪੰਜਾਬੀ ਵਿੱਚ'],ta:['tamil','தமிழ்','தமிழில்'],te:['telugu','తెలుగు','తెలుగులో'],ml:['malayalam','മലയാളം','മലയാളത്തിൽ'],od:['odia','oriya','ଓଡ଼ିଆ','ଓଡ଼ିଆରେ']};
+for(const [id,name] of Object.entries({en:'अंग्रेजी',bn:'बंगाली',gu:'गुजराती',kn:'कन्नड़',mr:'मराठी',pa:'पंजाबी',ta:'तमिल',te:'तेलुगु',ml:'मलयालम',od:'ओड़िया'}))ALIASES[id].push(name);
 function languageCommand(text) {
     const value=String(text||'').normalize('NFC').toLowerCase().trim().replace(/[.!?।॥]+$/u,'');
+    if(value==='hi')return; // An ordinary greeting is not an explicit language selection.
+    const explicit=value.match(/^(?:language|भाषा)\s+([a-z]{2})(?:-in)?$/u);if(explicit)return language(explicit[1]);
     const exact=language(value);if(exact&&[exact.id,exact.code.toLowerCase()].includes(value))return exact;
     for(const item of LANGUAGES)for(const alias of ALIASES[item.id]){
         if(value===alias)return item;

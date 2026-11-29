@@ -8,6 +8,7 @@
         "dev": "node --watch server/index.js",
         "setup": "node scripts/setup-selfhost.js",
         "test": "node --test server/test/*.test.js",
+        "test:browser": "node server/test/browser-flow.cjs",
         "whatsapp:check": "node scripts/whatsapp-setup.js check",
         "whatsapp:subscribe": "node scripts/whatsapp-setup.js subscribe",
         "whatsapp:refresh-webhook": "node scripts/refresh-webhook.js",

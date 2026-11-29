@@ -10,7 +10,8 @@ const lex = window.BIMA_LANG.lexicon;
 const H = 3600000, NOW = Date.UTC(2026, 10, 29, 10);
 
 test('desk refuses values it does not know instead of guessing', () => {
-    assert.throws(() => validate({ crop: 'banana' }), /Unknown value/);
+    assert.throws(() => validate({ lang: 'xx' }), /Unknown value/);
+    assert.equal(validate({crop:'banana'}).crop,'banana');
     assert.throws(() => validate({ phone: '12345' }), /10-digit/);
     assert.throws(() => validate({ lossAt: NOW + 5 * H }, NOW), /Loss date/);
     assert.throws(() => validate({ damagePct: 140 }), /Damage/);
@@ -21,19 +22,20 @@ test('desk cleans phone numbers and text', () => {
     const v = validate({ phone: '+91 98765-43210', village: '  Sitapur <b> ', crop: 'wheat', areaAcres: '1.257' }, NOW);
     assert.equal(v.phone, '9876543210');
     assert.equal(v.village, 'Sitapur b');
-    assert.equal(v.area_acres, 1.26);
+    assert.equal(v.area_acres, 1.257);
 });
 
 test('queue puts the fewest hours left first, then missing dates, then passed deadlines', () => {
     const rows = [
-        { ref: 'passed', loss_at: new Date(NOW - 80 * H) },
-        { ref: 'h60', loss_at: new Date(NOW - 12 * H) },
+        { ref: 'passed', verified_deadline: new Date(NOW - 8 * H) },
+        { ref: 'h60', verified_deadline: new Date(NOW + 60 * H) },
         { ref: 'nodate', loss_at: null },
-        { ref: 'h6', loss_at: new Date(NOW - 66 * H) },
-        { ref: 'passed-long', loss_at: new Date(NOW - 200 * H) },
+        { ref: 'h6', verified_deadline: new Date(NOW + 6 * H) },
+        { ref: 'passed-long', verified_deadline: new Date(NOW - 128 * H) },
     ];
     assert.deepEqual(sortByUrgency(rows, NOW).map(r => r.ref), ['h6', 'h60', 'nodate', 'passed', 'passed-long']);
-    assert.equal(hoursLeft(new Date(NOW - 66 * H), NOW), 6);
+    assert.equal(hoursLeft(new Date(NOW - 66 * H), NOW), null);
+    assert.equal(hoursLeft(null,NOW,new Date(NOW + 6 * H)),6);
 });
 
 test('one spoken line fills name, phone and farm details', () => {

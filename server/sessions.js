@@ -45,13 +45,14 @@ function installSessions(app,pool,config) {
         res.json({ok:true,caseId:record.case_id});
     });
     app.use('/api',async(req,res,next)=>{
+        const requested=req.get('x-bimasathi-actor') || req.query.actor;
         const token=cookie(req,'bms_session');
-        if(token && /^[a-f0-9]{64}$/.test(token)) {
+        if(requested!=='farmer' && token && /^[a-f0-9]{64}$/.test(token)) {
             const found=await pool.query(`SELECT o.* FROM operator_sessions s JOIN operators o ON o.id=s.operator_id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(token)]);
             if(found.rowCount && found.rows[0].verified && !found.rows[0].disabled) {req.actor=publicOperator(found.rows[0]);return next();}
         }
         const farmer=cookie(req,'bms_farmer');
-        if(farmer) {
+        if(requested!=='operator' && farmer) {
             try {const record=await resolveToken(pool,farmer,'portal');const [kind,id]=record.principal.split(':');if(kind==='farmer'){req.actor={kind,id};return next();}}
             catch { /* No access through expired/revoked private links. */ }
         }
