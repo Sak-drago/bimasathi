@@ -124,6 +124,7 @@
   }
   function parseVillage(toks, lex, { direct = false } = {}) {
     if (unknown(toks.join(' '))) return null;
+    if(direct && (hasAny(toks,Object.values(lex.intents).flat()) || hasAny(toks,Object.values(lex.nav).flat())))return null;
     if(direct && (toks.length>6 || /^(?:why|how|what|can|please|क्या|क्यों|कैसे)$/u.test(toks[0])))return null;
     const skip = t => lex.stopWords.includes(t) || lex.villageWords.some(w => tokenHit(t, w)) || /^\d/.test(t) || (!direct && isFarmWord(t, lex));
     const pretty = t => isLatin(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;

@@ -389,13 +389,13 @@
     // Mixed language: if he speaks in another script, reply in that language from now on.
     // Input can code-switch. Only an explicit choice changes the reply language.
     // Short commands work anywhere.
-    const words = U.tokens(text).length, cmd = U.intent(text, lex);
+    const words = U.tokens(text).length;let cmd = U.intent(text, lex);if(text===t('menuReport'))cmd='report';
     if(/^(?:slower|speak slowly|धीरे बोलो|धीरे बोलें)$/iu.test(text)||text===t('slow')){window.BimaVoice.setSpeed(.75);return turn(lastBotText);}
     if(/^(?:save draft|ड्राफ्ट सुरक्षित करें)$/iu.test(text)||text===t('saveDraft'))return submit(false);
     if(/^(?:retry|फिर भेजो)$/iu.test(text)||text===t('retry'))return flushPending();
     if(/^(?:human|talk to (?:a )?person|इंसान से बात)$/iu.test(text))return S.caseId?location.assign('/farmer.html?case='+encodeURIComponent(S.caseId)+'&tab=permissions'):help();
     if(/^(?:add proof|upload (?:proof|document)|प्रमाण जोड़ो)$/iu.test(text)||text===t('proofs'))return addProof();
-    if(/^(?:back|go back|वापस|पीछे)$/iu.test(text)){if(S.stage==='confirm')return askWhatsWrong();if(S.stage==='collect'&&S.field){const index=FIELDS.indexOf(S.field);return askField(FIELDS[Math.max(0,index-1)]);}S.stage='menu';save();chips(menuChips());return;}
+    if(/^(?:back|go back|वापस|पीछे)$/iu.test(text)||words<=4&&U.navTarget(text,lex)==='back'){if(S.stage==='confirm')return askWhatsWrong();if(S.stage==='collect'&&S.field){const index=FIELDS.indexOf(S.field);return askField(FIELDS[Math.max(0,index-1)]);}S.stage='menu';save();chips(menuChips());return;}
     if(cmd==='report'){S={...fresh(),stage:'collect'};return next();}
     if(U.unknown(text)){const line=S.field==='area'?t('unitNeeded'):t('notSure');bot(line);chips([{label:t('saveDraft'),run:()=>submit(false)},{label:t('menuHelp'),run:help}]);return turn(line,{listenAfter:false});}
     if (cmd === 'stop') { hush(); stopListening(); return; }

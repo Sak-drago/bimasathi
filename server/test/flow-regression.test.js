@@ -12,6 +12,8 @@ test('spoken material facts keep decimals, explicit units and unknowns; negation
  assert.equal(U.parse('3',{lex,field:'area'}).area,undefined);
  assert.equal(parse('not wheat, cotton').crop,'cotton');
  assert.equal(U.parse('I do not know',{lex,field:'village'}).village,undefined);
+ assert.equal(U.parse('talk to someone',{lex,field:'village'}).village,undefined);
+ assert.equal(guidedInput('talk to someone',{step:'village',chat_state:{flow:'intake'}},'en').needsAI,true);
  assert.equal(parse('2026-11-27').date.exactDate,true);assert.equal(parse('2026-02-30').date,undefined);assert.equal(parse('5 tarikh').date,undefined);
  assert.equal(U.intent('report crop loss',lex),'report');assert.equal(languageCommand('Hi'),undefined);assert.equal(languageCommand('LANGUAGE hi').id,'hi');
  assert.notEqual(U.answer('yes but I have another question',lex),'yes');

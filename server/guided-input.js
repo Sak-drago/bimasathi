@@ -24,7 +24,7 @@ function guidedInput(text,claim,lang='hi'){
     if(claim.step==='date'&&normalizeDate(value))return {text:value};
     if(claim.step==='date'&&!question)return {reply:say('Please give the exact loss date including the year: YYYY-MM-DD. Relative dates remain unconfirmed.','साल सहित नुकसान की सही तारीख YYYY-MM-DD में बताइए। अधूरी तारीख की पुष्टि नहीं हुई है।')};
     if(claim.step==='crop'&&found.crop)return {text:found.crop};
-    if(claim.step==='village'&&U.tokens(value).length<=6&&!Object.keys(found).some(k=>k!=='village'))return {text:value};
+    if(claim.step==='village'&&U.tokens(value).length<=6&&!Object.keys(found).some(k=>k!=='village')&&U.parse(value,{lex,lang,field:'village'}).village)return {text:value};
     if(claim.step==='policy'||claim.step==='story')return {text:value};
     if(/^(?:AREA|DATE|CROP|VILLAGE)\s/iu.test(value))return {text:value};
     if(['review','complete'].includes(claim.step)&&U.tokens(value).length<=3)return {text:value};
