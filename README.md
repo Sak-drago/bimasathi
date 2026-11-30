@@ -10,6 +10,12 @@ Send **`BIMASATHI`** to **+91 88827 26993**, the dedicated BimaSathi business nu
 
 [Open BimaSathi on WhatsApp](https://wa.me/918882726993?text=BIMASATHI)
 
+## Open the hosted website
+
+The hosted website opens the operator workspace and requires operator sign-in. The demo uses a temporary tunnel, so its address can change.
+
+[Open the hosted BimaSathi workspace](https://forwarding-marketplace-organ-constitutional.trycloudflare.com/)
+
 ## Run the judge demo
 
 From the repository root, run this command with Docker Compose v2.
