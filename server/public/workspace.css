@@ -49,3 +49,4 @@ img.brand-icon{border-radius:10px}
 .guided-previews figure{margin:0}
 .guided-previews img{display:block;width:100%;height:9rem;object-fit:contain;background:var(--light);border-radius:8px}
 .guided-previews figcaption{margin-top:.35rem;color:var(--muted)}
+.integration-status ul{margin:.4rem 0 0;padding-left:1.2rem}.integration-status li{line-height:1.6}

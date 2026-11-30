@@ -26,6 +26,8 @@ const limited = makeLimiter();
 function providerError(error) {
     if (error.public) return error;
     const code = error.code || 'PROVIDER_UNAVAILABLE';
+    if (/^SARVAM(_CHAT)?_NOT_CONFIGURED$/.test(code)) return require('./integrations').keyNotSet(code === 'SARVAM_CHAT_NOT_CONFIGURED' ? 'AI understanding' : 'Voice',
+        code === 'SARVAM_CHAT_NOT_CONFIGURED' ? ['SARVAM_API_KEY', 'AI_ENABLED=true'] : ['SARVAM_API_KEY', 'VOICE_ENABLED=true or SPEECH_OUTPUT_ENABLED=true']);
     const reason = /NOT_CONFIGURED/.test(code) ? 'This connection is not enabled yet.' : /401|403/.test(code) ? 'The service credentials or model permissions need attention.'
         : /402|429/.test(code) ? 'The service quota is exhausted or busy. Please try again later.' : /AUDIO_TOO_LONG/.test(code) ? 'Please record less than three minutes.'
         : /AI_DOCUMENT_SIZE/.test(code) ? 'For AI review, choose a supported image or PDF smaller than 10 MB.'

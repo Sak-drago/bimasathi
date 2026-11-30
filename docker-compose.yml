@@ -1,4 +1,4 @@
-# One command: docker compose up --build   then open http://localhost:3000
+# One command: docker compose up   then open http://localhost:3000
 # Works with no .env file and no API keys. Keys only switch on extra features.
 name: bimasathi
 services:
@@ -18,7 +18,10 @@ services:
     restart: unless-stopped
   app:
     build: .
+    # Both files are optional: with neither present the app starts in keyless demo mode.
     env_file:
+      - path: .env
+        required: false
       - path: .env.selfhost
         required: false
     environment:
