@@ -12,9 +12,9 @@ Send **`BIMASATHI`** to **+91 88827 26993**, the dedicated BimaSathi business nu
 
 ## Open the hosted website
 
-The hosted website opens the operator workspace and requires operator sign-in. The demo uses a temporary tunnel, so its address can change.
+The Railway website opens the operator workspace and requires operator sign-in.
 
-[Open the hosted BimaSathi workspace](https://forwarding-marketplace-organ-constitutional.trycloudflare.com/)
+[Open the hosted BimaSathi workspace](https://bimasathi-production.up.railway.app/)
 
 ## Run the judge demo
 
