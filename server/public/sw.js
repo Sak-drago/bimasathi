@@ -1,6 +1,6 @@
 'use strict';
 // Cache public application files only. Farmer cases, tokens, API responses and uploads never enter this cache.
-const VERSION='bimasathi-shell-operator-v2';
+const VERSION='bimasathi-shell-operator-v3';
 const FILES=[
  '/','/operator.html','/desk.html','/workspace.css','/desk.css','/ui-icons.css','/ui-icons.svg',
  '/language-state.js','/lang.js','/flow-copy.js','/desk-copy.js','/understand.js','/server-voice.js',
