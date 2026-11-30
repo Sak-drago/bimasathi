@@ -57,4 +57,12 @@ function formStory(text,lang){
     if([farmer_name,crop_name,loss_date,area,village].filter(Boolean).length<2)return null;
     return Object.fromEntries(Object.entries(values).filter(([,entry])=>entry));
 }
-module.exports={guidedInput,formStory};
+function looksLikeFormStory(text,lang){
+    if(U.tokens(text).length<7)return false;
+    const found=U.parse(text,{lex,lang});
+    return Boolean(
+        (found.crop&&(found.area||found.cause||found.date||found.village)) ||
+        /\b(?:damaged|destroyed|crop loss|loss date|flooded|flattened)\b|नुकसान|बर्बाद|ओलावृष्टि/iu.test(text)
+    );
+}
+module.exports={guidedInput,formStory,looksLikeFormStory};

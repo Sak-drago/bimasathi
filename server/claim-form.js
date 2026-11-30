@@ -1,20 +1,27 @@
 'use strict';
 
 const { randomUUID, createHash } = require('node:crypto');
-const { command, cleanDictation } = require('./commands');
+const { command, cleanDictation, requestWords } = require('./commands');
 const { PURPOSE_NAMES } = require('./evidence-policy');
 const { actorId } = require('./access');
 const ws = require('./workspace');
 const { contradictions, fail } = require('./validation');
 const { companies, fields, profileKeys, parseField, normalize, display, indiaDate, hectare } = require('./forms/fields');
 const { renderClaimForm } = require('./forms/render');
-const { formStory } = require('./guided-input');
+const { formStory, looksLikeFormStory } = require('./guided-input');
 
 const templates = { sbi: 'SBI General', icici_lombard: 'ICICI Lombard' };
 const sbiLocationFields = [
     {key:'land_district',label:'Insured land district',type:'text',required:false},
     {key:'land_state',label:'Insured land state',type:'text',required:false},
 ];
+const spokenClaimFields={
+    farmerName:['farmer_name'],crop:['crop_name'],lossDate:['loss_date'],area:['affected_area'],
+    insuredArea:['insured_area_hectare'],village:['village','land_village'],
+    district:['land_district'],state:['land_state'],policy:['policy_number'],
+    season:['crop_season_year'],stage:['crop_stage'],parcel:['survey_or_khasara_or_udyan_no'],
+    sowingDate:['sowing_date'],peril:['loss_cause_primary','loss_event_summary'],
+};
 const proofTypes = { crop_photo:'Crop photos', crop_proof:'Crop proof', land_record:'Land record',
     policy:'Policy document', receipt:'Receipt', identity:'Identity proof', other:'Other document' };
 const buttons = (prompt, items) => ({ kind:'buttons', prompt, buttons:items.map(([id,title])=>({id,title})) });
@@ -84,6 +91,16 @@ async function getForm(client, id) {
         form.profileApproved=false;
         delete form.profileReview;
         delete form.review;
+    }
+    if(!form.profileApproved){
+        for(const key of ['father_name_or_spouse_name','farmer_address','mailing_address']){
+            const value=form.values[key];
+            const parsed=value&&parseField({key,type:'text'},value);
+            if(parsed && parsed!==value){
+                form.values[key]=parsed;
+                delete form.profileReview;
+            }
+        }
     }
     return form;
 }
@@ -181,6 +198,27 @@ function editMenu(form, choices) {
 }
 const editableFields=form=>(form.profileApproved?available(form):profileQuestions(form))
     .filter(field=>form.values[field.key]!=null || form.skipped.includes(field.key));
+const profileConfirmation=/^(?:yes[, ]+)?(?:confirm|save|approve) (?:(?:my|the) )?(?:(?:farmer|profile|personal) )?details(?: and continue)?$/iu;
+function voiceCandidates(form,result){
+    const values={};
+    const definitions=available(form,true);
+    for(const [key,candidate] of Object.entries(result?.fields || {})){
+        const quote=result.quotes?.[key];
+        if(!quote)continue;
+        for(const name of spokenClaimFields[key] || []){
+            const field=definitions.find(item=>item.key===name);
+            if(!field)continue;
+            const value=typeof candidate==='object'?`${candidate.value} ${candidate.unit}`:candidate;
+            const parsed=parseField(field,value);
+            if(parsed==null)continue;
+            if(field.type==='date' && parseField(field,quote.replace(/^on\s+/iu,''))!==parsed)continue;
+            if(field.type==='text' && !field.options && typeof candidate==='string' &&
+                !normalize(quote).includes(normalize(candidate)))continue;
+            values[name]=parsed;
+        }
+    }
+    return values;
+}
 function proofsMessage(evidence, reason='', pending) {
     if (pending) return reply(`${reason?reason+'\n':''}Send the file for ${proofTypes[pending]}. ${pending==='crop_photo'?'Use a JPEG, PNG or WebP image.':'Use a photo or PDF under 25 MB.'} ${pending==='identity'?'Use a masked copy where accepted. Never send an OTP.':''}`,
         buttons('Send the selected proof',[['CLAIM PROOFS','Change proof type'],...(evidence.crop?[['CLAIM REVIEW','Review form']]:[]),menu]));
@@ -260,15 +298,17 @@ async function download(client,actor,claim,form,config) {
     return reply(`Your ${companies[form.template]} claim form for ${claim.id} is ready. Open the private link and select Download PDF.\n${link}\nThe link expires in 30 minutes. Review and sign your draft before filing.`,buttons('Claim form ready',[['PREPARATION PACK','Preparation pack'],['CLAIM DOWNLOAD','Fresh PDF link'],menu]));
 }
 
-async function handleClaimForm(client, {farmer,claim,job,text,config}) {
+async function handleClaimForm(client, {farmer,claim,job,text,config,formVoice}) {
     const actor={kind:'farmer',id:job.sender};
     if (claim.farmer_phone!==actor.id) return;
     const source=cleanDictation(text);
-    const normalized=normalize(source);
+    const words=requestWords(source);
+    const normalized=normalize(words);
     if(normalized==='continue claim' && claim.status==='Closed')return;
     const form=await getForm(client,claim.id);
     const upload=form&&source.match(/^UPLOAD\s+(\w+)$/iu);
-    const operation=element(normalized,upload?`CLAIM PROOF ${upload[1]}`:form && normalized==='proofs'?'CLAIM PROOFS':source);
+    const approveProfile=form && !form.profileApproved && !missingProfile(form) && profileConfirmation.test(words);
+    const operation=approveProfile?'CLAIM PROFILE':element(normalized,upload?`CLAIM PROOF ${upload[1]}`:form && normalized==='proofs'?'CLAIM PROOFS':source);
     const oldCommand=command(source);
     const explicit=/^CLAIM\s/iu.test(operation);
     const choosing=!form && claim.chat_state?.claimTemplatePrompt===true;
@@ -366,9 +406,11 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
     const last=available(form).find(f=>f.key===form.lastField);
     const current=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missing:missingProfile(form));
     const evidence=await evidenceStatus(client,claim);
-    if(!action && !form.editField && current){
-        const captured=formStory(source,farmer.language);
-        if(captured){
+    if(!action && !form.editField && (current || !form.profileApproved)){
+        const literal=formStory(source,farmer.language);
+        const result=formVoice?.formRevision===revisionFor(claim,form)?formVoice.result:null;
+        const captured={...voiceCandidates(form,result),...literal};
+        if(Object.keys(captured).length){
             const accepted=available(form,true).filter(field=>Object.hasOwn(captured,field.key)&&form.values[field.key]==null);
             if(!accepted.length)return prompt(client,actor,claim,form,config,'Those details are already filled. Say edit field if you need a correction.');
             for(const field of accepted)form.values[field.key]=captured[field.key];
@@ -383,6 +425,8 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
             const readback=accepted.map(field=>`${field.label}: ${display(field,form.values[field.key])}`).join('\n');
             return prompt(client,actor,claim,form,config,`Added these details to your draft for review:\n${readback}`);
         }
+        if(job.payload?.type==='audio' && looksLikeFormStory(source,farmer.language))
+            return prompt(client,actor,claim,form,config,'I heard your note but could not safely match its details to the form. Answer the current question or repeat the loss details.');
     }
     if(action==='REPEAT') return prompt(client,actor,claim,form,config);
     if(action==='EDIT' || (action==='BACK'&&!form.review)) {
@@ -572,8 +616,10 @@ async function interpretVoice(pool,config,job,transcript) {
     const form=await getForm(pool,job.caseId || farmer.active_case_id);
     const navigation=require('./interactive').navigationAction(transcript,farmer.language);
     if(navigation)return navigation;
-    if(!form || form.paused || Object.hasOwn(commands,normalize(transcript)) || command(transcript) ||
-        /^(?:CLAIM\s|main menu\b)/iu.test(transcript) || otherTasks.test(cleanDictation(transcript)) || formStory(transcript,farmer.language))return transcript;
+    const words=requestWords(transcript);
+    if(!form || form.paused || Object.hasOwn(commands,normalize(words)) || command(transcript) ||
+        profileConfirmation.test(words) || /^(?:CLAIM\s|main menu\b)/iu.test(words) ||
+        otherTasks.test(words) || looksLikeFormStory(transcript,farmer.language))return transcript;
     const target=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missingField(form):missingProfile(form));
     const options=target?.options;
     const alreadyValid=target && (parseField(target,transcript)!=null || (options && numbered(transcript,options)));

@@ -48,6 +48,8 @@ async function acceptWebhook(pool, parsed, config) {
 }
 
 async function processMessage(pool, job, text, mediaRecord, voiceError = '', config = {}, aiPlan) {
+    const formVoice=aiPlan?.formRevision?aiPlan:undefined;
+    if(formVoice)aiPlan=undefined;
     return transaction(pool, async client => {
         // Lock the sender so two workers cannot edit one conversation concurrently.
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [job.sender]);
@@ -112,7 +114,7 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             const decision=String(text || '').trim().match(/^(ACCEPT AI|REJECT AI)(?:\s+([a-f0-9-]{36}))?[.!।]?$/iu);
             const open = cleanDictation(text).match(/^(?:open|खोलो)\s+(CLM-[A-F0-9]{8})$/iu);
             const helper=cleanDictation(text).match(/^HELPER\s+(CLM-[A-F0-9]{8})$/iu);
-            const context={farmer,claim,job,text,config};
+            const context={farmer,claim,job,text,config,formVoice};
             const continueClaim=/^continue claim$/iu.test(value);
             const skipWorkflow=staleSelection || helper || open || mediaRecord || chosenLanguage || decision || !farmer.intro_sent || farmer.onboarding_pending || !String(text || '').trim();
             let workflow={handled:false};
@@ -325,7 +327,7 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             await client.query(`INSERT INTO audit_events(case_id,source_id,action,details) VALUES($1,$2,'message_processed',$3)
                 ON CONFLICT(source_id,action) DO NOTHING`, [claim.id, job.id, { step: claim.step, type: job.payload.type,
                 actor: job.sender, voiceProvider: job.payload.type === 'audio' ? 'sarvam' : undefined, voiceError: voiceError || undefined,
-                aiModel:aiPlan ? aiPlan.result.modelUsed || config.sarvamChatModel : undefined }]);
+                aiModel:(aiPlan || formVoice)?.result.modelUsed }]);
         }
         let interactive,actionRevision;
         if(claim&&reply){

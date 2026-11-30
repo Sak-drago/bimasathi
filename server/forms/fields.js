@@ -169,6 +169,12 @@ function choice(input, options) {
     return Object.entries(options).find(([key,label]) => [key,label,...(optionAliases[key] || [])].some(alias => normalize(alias) === spoken))?.[0];
 }
 const hectare = parsed => Number((parsed.value * (parsed.unit === 'acres' ? .40468564224 : 1)).toFixed(6));
+const spokenPrefixes={
+    farmer_name:/^(?:my name is|मेरा नाम)(?:\s+|$)/iu,
+    father_name_or_spouse_name:/^(?:my )?(?:father['’]?s|spouse['’]?s|husband['’]?s|wife['’]?s) name is(?:\s+|$)/iu,
+    farmer_address:/^(?:my )?address is(?:\s+|$)/iu,
+    mailing_address:/^(?:my )?(?:mailing )?address is(?:\s+|$)/iu,
+};
 function parseField(field, input, now) {
     const value = digits(cleanDictation(input));
     if (!value || /[?？]|^(?:why|how|where|what|can you|क्या है|कैसे|क्यों)(?:\s|$)/iu.test(String(input).trim()) ||
@@ -189,7 +195,10 @@ function parseField(field, input, now) {
             .replace(/\s+(?:dot|डॉट)\s+/giu,'.').replace(/\s+underscore\s+/giu,'_').replace(/\s+hyphen\s+/giu,'-');
         return /^[^\s@]+@[^\s@]+\.[^\s@.]+$/u.test(email) ? email : null;
     }
-    const literal = field.key === 'farmer_name' ? value.replace(/^(?:my name is|मेरा नाम)\s+/iu,'').replace(/\s+है$/u,'') : value;
+    const prefix=spokenPrefixes[field.key];
+    let literal=prefix?value.replace(prefix,''):value;
+    if(field.key==='farmer_name')literal=literal.replace(/\s+है$/u,'');
+    if(!literal)return null;
     if (['farmer_name','father_name_or_spouse_name'].includes(field.key) &&
         (!/^[\p{L}\p{M}][\p{L}\p{M} .’'()-]{0,99}$/u.test(literal) || /\.\s+(?:on|the|in|i|my|and|last)\b/iu.test(literal))) return null;
     if (field.key === 'crop_name' && require('../crop-names').genericCrop(literal)) return null;

@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {LANGUAGES}=require('./languages');
-const {cleanDictation}=require('./commands');
+const {cleanDictation,requestWords}=require('./commands');
 const ws=require('./workspace');
 const dictionaries=new Map();
 const labelAliases={'Crop photos':'Crop photograph','Choose proof type':'Choose file purpose','Repeat question':'Repeat','Download claim form':'Download PDF','Choose option':'Choose an action'};
@@ -15,14 +15,14 @@ const selectedStep=input=>input.match(/^STEP ([a-f0-9]{64}) (.+)$/u);
 const rows=(items,{prompt='Choose an action',button='Open menu'}={})=>({kind:'list',prompt,button,rows:items.map(([id,title])=>({id,title}))});
 const navigation=[
     ['MENU','Main menu','Open menu'],['MENU 2','More actions','Back to more actions'],['MENU 3','More settings'],
-    ['NEW','New claim'],['CONTINUE CLAIM','Continue claim'],
+    ['NEW','New claim'],['CONTINUE CLAIM','Continue claim','Continue my claim','Continue this claim','Resume my claim'],
     ['CLAIM RESUME','Continue form','Start claim form','Resume claim form'],['CLAIM REPEAT','Repeat current step','Repeat question'],
     ['STATUS','Case status'],['CASES','Your cases'],['LANGUAGES','Change language'],['HUMAN','Get human help'],
     ['CAPTURE','Camera task'],['PORTAL','Open website','Open case website'],['EVIDENCE','Saved evidence'],
     ['POLICY','Policy information'],['APPEAL','Appeals'],['CHECKLIST','Preparation checklist'],['STOP','Stop replies'],
 ];
 function navigationAction(input,lang){
-    const spoken=cleanDictation(input).toLowerCase();
+    const spoken=requestWords(input).toLowerCase();
     return navigation.find(([, ...titles])=>titles.some(title=>spoken===title.toLowerCase()||
         spoken===cleanDictation(label(title,lang)).toLowerCase()))?.[0];
 }

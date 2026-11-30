@@ -5,14 +5,20 @@ function cleanDictation(text) {
         .replace(/[.!?।॥,\s]+$/gu, '').replace(/\s+/gu, ' ').trim();
 }
 
+function requestWords(text) {
+    return cleanDictation(text).replace(/^please[, ]+/iu,'')
+        .replace(/^(?:i (?:want|need|would like) to |(?:can|could|would) you )/iu,'')
+        .replace(/[, ]+please$/iu,'').trim();
+}
+
 function command(text) {
-    const value = cleanDictation(text);
+    const value = requestWords(text);
     const commands = {
         status: /^(?:status|claim|show (?:my )?claim|(?:what is |what's )my (?:claim )?status|mera claim(?: dikhao| kahan tak pahuncha(?: hai)?)?|मेरे क्लेम की स्थिति|मेरा क्लेम(?: दिखाओ| कहाँ तक पहुँचा(?: है)?)?|स्थिति|अभी क्या करना है)$/iu,
         repeat: /^(?:repeat|repeat that|say (?:that |it )?again|dobara (?:batao|bolo)|phir se batao|दोबारा (?:बताओ|बोलो)|फिर से बताओ)$/iu,
         help: /^(?:help|menu|what can you do|madad|मदद|मेनू)$/iu,
         stop: /^(?:stop|stop the bot|band karo|बंद|बंद करो)$/iu,
-        new: /^(?:new|new (?:case|claim)|start a new (?:case|claim)|naya (?:claim|case)|नया|नया (?:केस|क्लेम))$/iu,
+        new: /^(?:new|new (?:case|claim)|(?:start|begin|create|open) (?:(?:a )?new|another) (?:case|claim)|naya (?:claim|case)|नया|नया (?:केस|क्लेम))$/iu,
         confirm: /^(?:confirm|yes|correct|haan|sahi hai|हाँ|हां|सही है|पुष्टि करें|হ্যাঁ|নিশ্চিত করুন|હા|પુષ્ટિ કરો|ಹೌದು|ದೃಢೀಕರಿಸಿ|होय|पुष्टी करा|ਹਾਂ|ਪੁਸ਼ਟੀ ਕਰੋ|ஆம்|உறுதிப்படுத்து|అవును|నిర్ధారించండి|അതെ|സ്ഥിരീകരിക്കുക|ହଁ|ନିଶ୍ଚିତ କରନ୍ତୁ)$/iu,
         english: /^(?:english|speak english|अंग्रेजी|अंग्रेज़ी)$/iu,
         hindi: /^(?:hindi|हिन्दी|हिंदी)$/iu,
@@ -40,4 +46,4 @@ function normalizeInput(text) {
     return value;
 }
 
-module.exports = { cleanDictation, command, normalizeInput };
+module.exports = { cleanDictation, requestWords, command, normalizeInput };

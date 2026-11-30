@@ -7,7 +7,8 @@ const { LANGUAGES,languageCommand } = require('./languages');
 const {automaticReadingAllowed,authorizeEvidence}=require('./evidence-policy');
 const fs=require('node:fs/promises');
 const path=require('node:path');
-const { getForm, templateChoice }=require('./claim-form');
+const { getForm, templateChoice, revisionFor }=require('./claim-form');
+const {looksLikeFormStory}=require('./guided-input');
 
 function needsAI(text, media) {
     if (media) return media.buffer.length <= 10 * 1024 * 1024;
@@ -27,15 +28,21 @@ async function prepareIncomingAI(pool, config, job, text, media) {
     if (!farmer?.active_case_id) return;
     if(!media && require('./interactive').navigationAction(text,farmer.language))return;
     const form=await getForm(pool,farmer.active_case_id);
-    if(form && !form.paused && !/^READ DOC(?:UMENT)?\s/iu.test(String(text || '')))return;
+    const formVoice=form && !form.paused && !/^READ DOC(?:UMENT)?\s/iu.test(String(text || ''));
+    if(formVoice && (media || job.payload.type!=='audio' || form.picking || form.editField || form.editPage!=null ||
+        form.documentId || !looksLikeFormStory(text,farmer.language) ||
+        /\b(?:aadhaar|aadhar|otp|password|bank account number)\b|आधार|ओटीपी|पासवर्ड|(?:\d[\s-]?){12,}/iu.test(text)))return;
     const c = await flow.context(pool, { kind: 'farmer', id: job.sender }, farmer.active_case_id);
+    if(formVoice && (c.claim.farmer_phone!==job.sender || c.claim.status==='Closed' || ['appeal','intake'].includes(c.claim.chat_state?.flow)))return;
     if(!media&&(c.claim.chat_state?.setting==='quiet'||/^(?:(?:set |change )?quiet|pref|preferences|settings|reminders|weather|community|retain|discreet|location|turn on|turn off)(?:\s|$)/iu.test(text)))return;
     if(c.claim.chat_state?.claimTemplatePrompt && !media)return;
     if(c.claim.chat_state?.flow==='intake'&&!media&&!/^READ DOC/iu.test(String(text))&&!require('./guided-input').guidedInput(text,c.claim,c.claim.language).needsAI)return;
     if(media&&!automaticReadingAllowed({metadata:{purpose:c.claim.chat_state?.uploadPurpose}}))return;
-    if (job.ai_plan?.caseId === c.claim.id && job.ai_plan.version === c.claim.version && job.ai_plan.result?.modelUsed === (config.sarvamChatModel || 'sarvam-105b')) return job.ai_plan;
+    const formRevision=formVoice?revisionFor(c.claim,form):undefined;
+    if (job.ai_plan?.caseId === c.claim.id && job.ai_plan.version === c.claim.version && job.ai_plan.formRevision===formRevision &&
+        job.ai_plan.result?.modelUsed === (config.sarvamChatModel || 'sarvam-105b')) return job.ai_plan;
     let attachment=media,evidenceId;
-    if(!attachment) {
+    if(!attachment && !formVoice) {
         const explicit=String(text).trim().match(/^READ DOC(?:UMENT)?\s+(\d+|[a-f0-9-]{36})$/iu);
         const latest=/(?:read|explain|समझा|पढ़)/iu.test(text)&&/(?:policy|notice|rejection|document|पॉलिसी|नोटिस|दस्तावेज)/iu.test(text);
         if(explicit||latest) {
@@ -53,8 +60,9 @@ async function prepareIncomingAI(pool, config, job, text, media) {
         }
     }
     const source = media ? (job.payload.media?.caption || 'Read the visible policy, notice or image. Explain what can be established, quote visible passages and propose only explicitly supported details. Do not assess eligibility, authenticity or damage percentage.') : String(text);
-    const result = await assist(config, { text: source, lang: c.claim.language, context: c.context, sources: c.sources, attachment });
-    const plan = { result, caseId: c.claim.id, version: c.claim.version, text: source, evidenceId };
+    const context=formVoice?{surface:'Farmer voice note in an insurer claim form',template:form.template}:c.context;
+    const result = await assist(config, { text: source, lang: c.claim.language, context, sources:formVoice?[]:c.sources, attachment });
+    const plan = { result, caseId: c.claim.id, version: c.claim.version, text: source, evidenceId, formRevision };
     await pool.query('UPDATE inbox SET ai_plan=$2 WHERE id=$1', [job.id, plan]);
     return plan;
 }

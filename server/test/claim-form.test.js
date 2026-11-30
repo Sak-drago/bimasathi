@@ -53,7 +53,7 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const { migrate,claimJob }=require('../db');
     const { acceptWebhook,processMessage }=require('../service');
     const { createApp }=require('../index');
-    const { getForm }=require('../claim-form');
+    const { getForm,revisionFor }=require('../claim-form');
     const schema='claim_test_'+randomUUID().replace(/-/g,'');
     const admin=new Pool({connectionString:process.env.DATABASE_URL});
     await admin.query('CREATE SCHEMA '+schema);
@@ -76,12 +76,12 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const sender='919999000066';
     const image=await require('sharp')({create:{width:100,height:100,channels:3,background:'#369331'}}).png().toBuffer();
     let sequence=0;
-    async function chat(text, type='audio', file, phone=sender){
+    async function chat(text, type='audio', file, phone=sender, plan){
         const message={id:'form-'+(++sequence),sender:phone,type,phoneId:config.phoneId,text:type==='audio'?undefined:text};
         await acceptWebhook(pool,{messages:[message],statuses:[]},config);
         const job=await claimJob(pool,'inbox');
         assert.ok(job);
-        await processMessage(pool,job,text,file,'',config);
+        await processMessage(pool,job,text,file,'',config,plan);
         return (await pool.query('SELECT * FROM outbox WHERE source_id=$1',[message.id])).rows[0];
     }
     function wireId(message,id){
@@ -110,7 +110,7 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
         for(let i=0;i<55;i++){
             const form=await getForm(pool,caseId);
             if(form.profileReview&&!form.profileApproved){
-                assert.match((await chat('confirm farmer details')).body,/Farmer details saved/);
+                assert.match((await chat('Please save my farmer details and continue.')).body,/Farmer details saved/);
                 continue;
             }
             const field=fields(form.template,form.values).find(f=>form.values[f.key]==null&&!form.skipped.includes(f.key));
@@ -159,6 +159,15 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.match((await chat('download the claim form')).body,/Complete your details/);
     assert.match((await chat('photos and proof')).body,/unlock the proof step/);
     const case1=selected.case_id;
+    const firstClaim=await require('../workspace').getCase(pool,case1);
+    const naturalStory='The wheat on my farmland was flattened by a storm. The field is in Rampur.';
+    assert.equal(require('../guided-input').formStory(naturalStory,'en'),null);
+    const proposed=await chat(naturalStory,'audio',null,sender,{
+        caseId:case1,version:firstClaim.version,formRevision:revisionFor(firstClaim,await getForm(pool,case1)),
+        result:{modelUsed:'sarvam-105b',fields:{village:'Rampur',crop:'wheat',district:'Jaipur'},quotes:{village:'Rampur',crop:'wheat',district:'Rampur'}}
+    });
+    assert.match(proposed.body,/Field village: Rampur/);
+    assert.doesNotMatch(proposed.body,/Jaipur/);
     const voiceStory='My name is Sample Farmer. On 27th November, 2025, hail damaged 1.5 acres of wheat in Rampur village, Jaipur district, Rajasthan.';
     const savedStory=await chat(voiceStory);
     assert.match(savedStory.body,/Farmer name: Sample Farmer\n/);
@@ -250,6 +259,9 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.deepEqual(closedMenu.payload.interactive.rows.slice(0,2).map(row=>row.title),['New claim','Continue claim']);
     const continueFromClosed=await tap(closedMenu,'CONTINUE CLAIM');
     assert.ok(continueFromClosed.payload.interactive.rows.some(row=>row.id===`OPEN ${case1}`));
+    const plainLanguageNew=await chat('I want to start a new claim.');
+    assert.notEqual(plainLanguageNew.case_id,case2);
+    assert.match(plainLanguageNew.body,/Choose the insurer/);
     await chat('BIMASATHI','text',null,'919999000067');await chat('English','audio',null,'919999000067');
     const outsider=await chat('SBI General','audio',null,'919999000067');
     assert.equal((await getForm(pool,outsider.case_id)).values.farmer_name,undefined);
