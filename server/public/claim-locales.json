@@ -59,7 +59,11 @@
     "Your answer": "या यहाँ लिखिए",
     "Your claim, step by step": "आपका दावा, चरण दर चरण।",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "आपका वर्तमान ड्राफ्ट सहेजा जाता है। किसान के पुष्ट विवरण आगे बढ़ेंगे।",
-    "Your preference is saved on this device.": "आपकी पसंद इस डिवाइस पर सहेजी गई है।"
+    "Your preference is saved on this device.": "आपकी पसंद इस डिवाइस पर सहेजी गई है।",
+    "Example conversation": "उदाहरण बातचीत",
+    "Scroll to see the full conversation": "पूरी बातचीत देखने के लिए स्क्रॉल करें",
+    "Crop photos": "फसल की तस्वीरें",
+    "Farmer": "किसान"
   },
   "bn": {
     "A saved draft is separate from an official report.": "একটি সংরক্ষিত ড্রাফট একটি অফিসিয়াল রিপোর্ট থেকে আলাদা।",
@@ -121,7 +125,11 @@
     "Your claim, step by step": "আপনার দাবি, ধাপে ধাপে",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "আপনার বর্তমান খসড়া সংরক্ষিত আছে। নিশ্চিত হওয়া কৃষকের বিবরণ এগিয়ে নিয়ে যাওয়া হয়েছে।",
     "Your preference is saved on this device.": "এই ডিভাইসে আপনার পছন্দ সংরক্ষিত আছে।",
-    "Quick loss report": "দ্রুত ক্ষতির প্রতিবেদন"
+    "Quick loss report": "দ্রুত ক্ষতির প্রতিবেদন",
+    "Example conversation": "কথোপকথনের উদাহরণ",
+    "Scroll to see the full conversation": "পুরো কথোপকথন দেখতে স্ক্রল করুন",
+    "Crop photos": "ফসলের ছবি",
+    "Farmer": "কৃষক"
   },
   "gu": {
     "A saved draft is separate from an official report.": "સેવ કરેલ ડ્રાફ્ટ સત્તાવાર રિપોર્ટથી અલગ છે.",
@@ -183,7 +191,11 @@
     "Your claim, step by step": "તમારો દાવો, સ્ટેપ બાય સ્ટેપ",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "તમારો વર્તમાન ડ્રાફ્ટ સાચવવામાં આવે છે. ખેડૂતની ખાતરી કરેલી વિગતો આગળ વધે છે.",
     "Your preference is saved on this device.": "તમારી પસંદગી આ ઉપકરણ પર સાચવવામાં આવે છે.",
-    "Quick loss report": "ઝડપી નુકસાન અહેવાલ"
+    "Quick loss report": "ઝડપી નુકસાન અહેવાલ",
+    "Example conversation": "વાતચીતનું ઉદાહરણ",
+    "Scroll to see the full conversation": "આખી વાતચીત જોવા સ્ક્રોલ કરો",
+    "Crop photos": "પાકના ફોટા",
+    "Farmer": "ખેડૂત"
   },
   "kn": {
     "A saved draft is separate from an official report.": "ಉಳಿಸಿದ ಕರಡು ಅಧಿಕೃತ ವರದಿಯಿಂದ ಪ್ರತ್ಯೇಕವಾಗಿದೆ.",
@@ -245,7 +257,11 @@
     "Your claim, step by step": "ನಿಮ್ಮ ಕ್ಲೈಮ್, ಹಂತ ಹಂತವಾಗಿ",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಕರಡು ಉಳಿಸಲ್ಪಡುತ್ತದೆ. ಖಚಿತಪಡಿಸಿದ ರೈತರ ವಿವರಗಳು ಮುಂದುವರಿಯುತ್ತವೆ.",
     "Your preference is saved on this device.": "ನಿಮ್ಮ ಆದ್ಯತೆಯನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ.",
-    "Quick loss report": "ತ್ವರಿತ ನಷ್ಟ ವರದಿ"
+    "Quick loss report": "ತ್ವರಿತ ನಷ್ಟ ವರದಿ",
+    "Example conversation": "ಮಾದರಿ ಸಂಭಾಷಣೆ",
+    "Scroll to see the full conversation": "ಪೂರ್ಣ ಸಂಭಾಷಣೆಯನ್ನು ನೋಡಲು ಸ್ಕ್ರಾಲ್ ಮಾಡಿ",
+    "Crop photos": "ಬೆಳೆ ಫೋಟೋಗಳು",
+    "Farmer": "ರೈತ"
   },
   "mr": {
     "A saved draft is separate from an official report.": "सेव्ह केलेला मसुदा अधिकृत अहवालापासून वेगळा असतो.",
@@ -307,7 +323,11 @@
     "Your answer": "तुमचे उत्तर",
     "Your claim, step by step": "तुमचा दावा, टप्प्याटप्प्याने",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "तुमचा सध्याचा मसुदा जतन केला आहे. निश्चित केलेल्या शेतकऱ्याची माहिती पुढे चालू राहते.",
-    "Your preference is saved on this device.": "तुमची पसंती या डिव्हाइसवर जतन केली आहे."
+    "Your preference is saved on this device.": "तुमची पसंती या डिव्हाइसवर जतन केली आहे.",
+    "Example conversation": "नमुना संभाषण",
+    "Scroll to see the full conversation": "संपूर्ण संभाषण पाहण्यासाठी स्क्रोल करा",
+    "Crop photos": "पिकाचे फोटो",
+    "Farmer": "शेतकरी"
   },
   "pa": {
     "A saved draft is separate from an official report.": "ਇੱਕ ਬਚਾਇਆ ਗਿਆ ਡਰਾਫਟ ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ ਤੋਂ ਵੱਖਰਾ ਹੈ।",
@@ -369,7 +389,11 @@
     "Your claim, step by step": "ਤੁਹਾਡਾ ਦਾਅਵਾ, ਕਦਮ ਦਰ ਕਦਮ",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "ਤੁਹਾਡਾ ਮੌਜੂਦਾ ਡਰਾਫਟ ਸੇਵ ਰਹਿੰਦਾ ਹੈ। ਪੁਸ਼ਟੀ ਕੀਤੀ ਕਿਸਾਨ ਦੇ ਵੇਰਵੇ ਅੱਗੇ ਲਿਜਾਏ ਜਾਣਗੇ।",
     "Your preference is saved on this device.": "ਤੁਹਾਡੀ ਪਸੰਦ ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਸੇਵ ਹੋ ਗਈ ਹੈ।",
-    "Quick loss report": "ਤੁਰੰਤ ਨੁਕਸਾਨ ਦੀ ਰਿਪੋਰਟ"
+    "Quick loss report": "ਤੁਰੰਤ ਨੁਕਸਾਨ ਦੀ ਰਿਪੋਰਟ",
+    "Example conversation": "ਗੱਲਬਾਤ ਦੀ ਉਦਾਹਰਨ",
+    "Scroll to see the full conversation": "ਪੂਰੀ ਗੱਲਬਾਤ ਵੇਖਣ ਲਈ ਸਕ੍ਰੋਲ ਕਰੋ",
+    "Crop photos": "ਫ਼ਸਲ ਦੀਆਂ ਤਸਵੀਰਾਂ",
+    "Farmer": "ਕਿਸਾਨ"
   },
   "ta": {
     "A saved draft is separate from an official report.": "சேமிக்கப்பட்ட வரைவு அதிகாரப்பூர்வ அறிக்கையிலிருந்து வேறுபட்டது.",
@@ -431,7 +455,11 @@
     "Your claim, step by step": "உங்கள் கோரிக்கை, படிப்படியாக",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "உங்கள் தற்போதைய வரைவு சேமிக்கப்பட்டே இருக்கும். உறுதிப்படுத்தப்பட்ட விவசாயி விவரங்கள் முன்னோக்கிச் செல்லும்.",
     "Your preference is saved on this device.": "இந்த சாதனத்தில் உங்கள் விருப்பம் சேமிக்கப்பட்டுள்ளது.",
-    "Quick loss report": "விரைவான இழப்பு அறிக்கை"
+    "Quick loss report": "விரைவான இழப்பு அறிக்கை",
+    "Example conversation": "மாதிரி உரையாடல்",
+    "Scroll to see the full conversation": "முழு உரையாடலையும் காண உருட்டவும்",
+    "Crop photos": "பயிர்ப் படங்கள்",
+    "Farmer": "விவசாயி"
   },
   "te": {
     "A saved draft is separate from an official report.": "పొదుపు చేసిన డ్రాఫ్ట్ అధికారిక నివేదిక నుండి వేరుగా ఉంటుంది.",
@@ -493,7 +521,11 @@
     "Your claim, step by step": "మీ క్లెయిమ్, దశలవారీగా",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "మీ ప్రస్తుత డ్రాఫ్ట్ సేవ్ చేయబడి ఉంటుంది. నిర్ధారించబడిన రైతు వివరాలు ముందుకు తీసుకువెళ్లబడతాయి.",
     "Your preference is saved on this device.": "మీ ప్రాధాన్యత ఈ పరికరంలో సేవ్ చేయబడింది.",
-    "Quick loss report": "తక్షణ నష్టాల నివేదిక"
+    "Quick loss report": "తక్షణ నష్టాల నివేదిక",
+    "Example conversation": "నమూనా సంభాషణ",
+    "Scroll to see the full conversation": "పూర్తి సంభాషణ చూడటానికి స్క్రోల్ చేయండి",
+    "Crop photos": "పంట ఫోటోలు",
+    "Farmer": "రైతు"
   },
   "ml": {
     "A saved draft is separate from an official report.": "സേവ് ചെയ്ത ഡ്രാഫ്റ്റ് ഔദ്യോഗിക റിപ്പോർട്ടിൽ നിന്ന് വ്യത്യസ്തമാണ്.",
@@ -555,7 +587,11 @@
     "Your claim, step by step": "നിങ്ങളുടെ ക്ലെയിം, ഘട്ടം ഘട്ടമായി",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "നിങ്ങളുടെ ഇപ്പോഴത്തെ ഡ്രാഫ്റ്റ് സേവ് ആയിരിക്കും. സ്ഥിരീകരിച്ച കർഷകരുടെ വിശദാംശങ്ങൾ മുന്നോട്ട് കൊണ്ടുപോകുന്നു.",
     "Your preference is saved on this device.": "നിങ്ങളുടെ ഇഷ്ടം ഈ ഉപകരണത്തിൽ സേവ് ചെയ്തിട്ടുണ്ട്.",
-    "Quick loss report": "ദ്രുത നഷ്ട റിപ്പോർട്ട്"
+    "Quick loss report": "ദ്രുത നഷ്ട റിപ്പോർട്ട്",
+    "Example conversation": "മാതൃകാ സംഭാഷണം",
+    "Scroll to see the full conversation": "സംഭാഷണം മുഴുവനായി കാണാൻ സ്ക്രോൾ ചെയ്യുക",
+    "Crop photos": "വിളയുടെ ചിത്രങ്ങൾ",
+    "Farmer": "കർഷകൻ"
   },
   "od": {
     "A saved draft is separate from an official report.": "ଏକ ସେଭ୍ ହୋଇଥିବା ଡ୍ରାଫ୍ଟ ଏକ ଅଫିସିଆଲ୍ ରିପୋର୍ଟ ଠାରୁ ଅଲଗା।",
@@ -617,6 +653,10 @@
     "Your claim, step by step": "ଆପଣଙ୍କ କ୍ଲେମ୍, ଷ୍ଟେପ୍ ବାଇ ଷ୍ଟେପ୍",
     "Your current draft stays saved. Confirmed farmer details carry forward.": "ଆପଣଙ୍କ ବର୍ତ୍ତମାନ ଡ୍ରାଫ୍ଟ ସୁରକ୍ଷିତ ରହିଲା। ନିଶ୍ଚିତ ହୋଇଥିବା କୃଷକ ବିବରଣୀ ଆଗକୁ ବଢିବ।",
     "Your preference is saved on this device.": "ଏହି ଡିଭାଇସ୍‌ରେ ଆପଣଙ୍କ ପସନ୍ଦ ସେଭ୍ ହୋଇ ରହିଛି।",
-    "Quick loss report": "ଶୀଘ୍ର କ୍ଷତି ରିପୋର୍ଟ"
+    "Quick loss report": "ଶୀଘ୍ର କ୍ଷତି ରିପୋର୍ଟ",
+    "Example conversation": "ନମୁନା କଥୋପକଥନ",
+    "Scroll to see the full conversation": "ସମ୍ପୂର୍ଣ୍ଣ କଥୋପକଥନ ଦେଖିବାକୁ ସ୍କ୍ରୋଲ୍ କରନ୍ତୁ",
+    "Crop photos": "ଫସଲର ଫଟୋ",
+    "Farmer": "କୃଷକ"
   }
 }

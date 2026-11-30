@@ -70,7 +70,7 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   for(const message of ['wheat','rain','2026-11-27','1.5 acre','50%','Synthetic Village'])await say(message);
   // Exercise the actual IndexedDB Blob persistence and upload adapter, with camera hardware mocked.
   await page.evaluate(()=>{window.SmartCamera.capture=async()=>[{kind:'wide',origin:'camera',at:Date.now(),blob:new Blob(['synthetic-photo'],{type:'image/png'}),url:'blob:synthetic'}];});
-  await page.getByRole('button',{name:'📷 '+await text('photoBtn'),exact:true}).click();state.failUpload=1;
+  await clickKey('photoBtn');state.failUpload=1;
   await say('yes');await page.waitForFunction(()=>document.querySelector('#log').innerText.includes('Attachments are waiting'));
   assert.equal(state.uploads.size,0);assert.equal(state.reports.size,2);
   await page.reload();await page.locator('#start-btn').click();await say('retry');
@@ -174,6 +174,13 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   await page.goto(base+'/');
   assert.equal(await page.locator('#talk').getAttribute('href'),'/claim.html');
   await page.waitForFunction(()=>document.documentElement.lang==='ta');
+  const preview=page.locator('.phone-log');
+  assert.ok(await preview.evaluate(el=>el.scrollHeight>el.clientHeight),'Example messages overflow inside the phone');
+  await preview.focus();
+  await page.keyboard.press('End');
+  await page.waitForFunction(()=>document.querySelector('.phone-log').scrollTop>0);
+  await preview.evaluate(el=>{el.scrollTop=0;});
+  console.log('PASS browser: landing phone preview scrolls by keyboard');
   assert.ok(await page.locator('.hero-summary h1').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tamil headline fits its desktop column');
   await page.setViewportSize({width:360,height:800});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Localized home fits a narrow screen');

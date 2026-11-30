@@ -7,6 +7,8 @@
     document.documentElement.lang=lang;
     for(const item of document.querySelectorAll('[data-t]'))item.textContent=L.text[lang][item.dataset.t] || L.text.en[item.dataset.t] || item.textContent;
     $('lang-name').textContent=L.names[lang];
+    const demoDate=$('phone-loss-date');
+    demoDate.textContent=new Intl.DateTimeFormat(lang==='od'?'or-IN':L.speechCodes[lang],{dateStyle:'medium',timeZone:'UTC'}).format(new Date(demoDate.dateTime));
     $('sheet-list').replaceChildren(...Object.entries(L.names).map(([id,name])=>{
       const button=document.createElement('button');
       button.type='button';button.className='button secondary';button.lang=id;button.textContent=name;

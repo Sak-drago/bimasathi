@@ -22,13 +22,13 @@
 <a class="skip" href="#mic" data-t="micLabel"></a>
 
 <header class="wa-head">
-  <a class="head-btn" href="/" aria-label="Home">←</a>
+  <a class="head-btn" href="/" aria-label="Home"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#back"></use></svg></a>
   <img class="avatar" src="/logo.svg" alt="" width="42" height="42">
   <div class="who">
     <strong>BimaSathi</strong>
     <small id="status" aria-live="polite"></small>
   </div>
-  <button id="hands" class="head-btn pill-btn" type="button" aria-pressed="true"><span aria-hidden="true">🎧</span> <span data-t="handsFree"></span></button>
+  <button id="hands" class="head-btn pill-btn" type="button" aria-pressed="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#headphones"></use></svg><span data-t="handsFree"></span></button>
   <button id="lang" class="head-btn" type="button" aria-haspopup="dialog">अ/A</button>
 </header>
 
@@ -43,14 +43,14 @@
 <form id="composer" class="composer" autocomplete="off">
   <label class="sr" for="text" data-t="typeHere"></label>
   <input id="text" type="text" inputmode="text" enterkeyhint="send">
-  <button id="send" class="send" type="submit" aria-label="Send">➤</button>
-  <button id="mic" class="mic" type="button" aria-pressed="false"><span class="mic-icon" aria-hidden="true">🎤</span><span class="sr" data-t="micLabel"></span></button>
+  <button id="send" class="send" type="submit" aria-label="Send"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#send"></use></svg></button>
+  <button id="mic" class="mic" type="button" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#mic"></use></svg><span class="sr" data-t="micLabel"></span></button>
 </form>
 
 <div id="start" class="start" role="dialog" aria-modal="true" aria-labelledby="start-title">
   <div class="start-card">
     <img class="start-logo" src="/logo.svg" alt="" width="96" height="96">
-    <button id="start-btn" class="start-btn" type="button"><span aria-hidden="true">🎤</span> <span id="start-title" data-t="tapStart"></span></button>
+    <button id="start-btn" class="start-btn" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#mic"></use></svg> <span id="start-title" data-t="tapStart"></span></button>
     <p data-t="tapStartSub"></p>
     <button id="start-lang" class="start-lang" type="button">अ/A</button>
   </div>

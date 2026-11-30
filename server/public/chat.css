@@ -1,3 +1,5 @@
+@import url('/ui-icons.css');
+
 /* BimaSathi chat: WhatsApp-like, green and white, built for big thumbs and low literacy. */
 :root {
   --wa-green: #124337; --wa-green-2: #1c6550; --wa-light: #a8dec4; --bg: #f5f8f6; --bot: #ffffff; --me: #e4f3eb;
@@ -71,24 +73,20 @@ button { cursor: pointer; }
 .photo-msg p { padding: 4px 6px 0; font-size: .8rem; color: var(--muted); }
 .ref { font-size: 1.35rem; font-weight: 800; letter-spacing: .04em; color: var(--wa-green); }
 
-/* Quick replies / picture buttons */
+/* Quick replies and field choices */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 10px 8px; max-height: 40dvh; overflow-y: auto; }
 .chips:empty { display: none; }
 .chip { min-height: 48px; padding: 8px 14px; border: 2px solid var(--wa-green-2); border-radius: 999px; background: #fff; color: var(--wa-green); font-weight: 700; }
 .chip:hover { background: #e7f5ee; }
-.chips.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
-.chips.pictures .chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 84px; border-radius: 16px; padding: 6px; font-size: .9rem; }
-.chip .pic { font-size: 1.9rem; line-height: 1.1; }
-/* Menu chips: icon and words on one line, centred, icon a little larger than text. */
-.chips:not(.pictures) .chip { display: inline-flex; align-items: center; gap: 8px; }
-.chips:not(.pictures) .chip .pic { font-size: 1.35rem; line-height: 1; }
+.chips.choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.chips.choice-grid .chip { min-height: 48px; border-radius: 10px; padding: 8px; font-size: .9rem; }
 
 /* Composer */
 .composer { display: flex; align-items: center; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #f0f2f5; }
 .composer input { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: var(--ink); }
 .send { width: 48px; height: 48px; border: 0; border-radius: 50%; background: transparent; color: var(--wa-green); font-size: 1.3rem; }
 .mic { flex: 0 0 auto; width: 72px; height: 72px; border: 0; border-radius: 50%; background: var(--wa-green-2); color: #fff; box-shadow: 0 4px 14px rgba(11,92,68,.35); }
-.mic-icon { font-size: 1.9rem; }
+.mic > .ui-icon { font-size: 1.6rem; }
 .mic.listening { background: #d93025; animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 14px rgba(217,48,37,.18); } }
 
@@ -117,7 +115,7 @@ button { cursor: pointer; }
 @media (prefers-contrast: more) { .msg { border: 1px solid #000; } .chip { border-color: #000; color: #000; } }
 img.avatar { background: none; padding: 0; }
 img.start-logo { width: 96px; height: 96px; border-radius: 50%; background: none; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
-/* Narrow phones: the hands-free switch becomes its 🎧 icon (label kept for screen readers) so "BimaSathi" fits. */
+/* On narrow screens, keep the hands-free label available to screen readers. */
 @media (max-width: 440px) {
   .pill-btn { width: 48px; padding: 0; justify-content: center; font-size: 1.1rem; }
   .pill-btn [data-t] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

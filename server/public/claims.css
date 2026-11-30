@@ -1,3 +1,5 @@
+@import url('/ui-icons.css');
+
 :root {
   color-scheme: light;
   --ink: #152922;
@@ -101,12 +103,48 @@ html:not(:lang(en)) .hero-summary h1 { max-width: none; font-size: clamp(1.95rem
 .hero-lead { max-width: 48ch; color: var(--muted); font-size: 1.125rem; margin: 20px 0 26px; }
 .hero-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .service-note { margin-top: 17px; color: var(--muted); font-size: .93rem; max-width: 55ch; }
-.process-preview { border-radius: var(--radius); background: var(--forest); color: #fff; padding: clamp(20px, 4vw, 41px); }
-.process-preview h2 { font-size: 1.28rem; margin-bottom: 13px; }
-.process-preview ol { padding: 0; margin: 0; list-style: none; counter-reset: process; }
-.process-preview li { display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: 1px solid #4d7468; }
-.process-preview li::before { counter-increment: process; content: counter(process); width: 25px; height: 25px; border: 1px solid #9cc3b1; border-radius: 50%; display: grid; place-items: center; font-size: .82rem; color: #dcf4e8; }
-.process-preview p { color: #dcf4e8; margin-top: 17px; font-size: .94rem; }
+.phone-preview {
+  width: min(100%, 386px);
+  min-width: 0;
+  margin: 0;
+  justify-self: center;
+  overflow: hidden;
+  border: 6px solid var(--forest);
+  border-radius: 26px;
+  background: var(--surface);
+  box-shadow: 0 14px 32px rgb(18 67 55 / .10);
+}
+.phone-header { display: flex; align-items: center; gap: 11px; padding: 14px 16px; border-bottom: 1px solid var(--line); color: var(--forest); }
+.phone-header img { flex: none; }
+.phone-header strong { display: block; font-size: 1rem; line-height: 1.15; }
+.phone-header h2 { margin-top: 4px; font-size: .82rem; font-weight: 550; color: var(--muted); }
+.phone-log {
+  height: clamp(290px, 43vh, 410px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #8aaa9a transparent;
+  background: var(--paper);
+  padding: 16px;
+}
+.phone-log:focus-visible { outline-offset: -3px; }
+.phone-messages { display: grid; gap: 11px; list-style: none; padding: 0; margin: 0; }
+.phone-messages li {
+  justify-self: start;
+  max-width: 87%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px 10px 10px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .92rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.phone-messages .phone-answer { justify-self: end; background: var(--mint); border-color: #c8e0d2; border-radius: 10px 4px 10px 10px; }
+.phone-note { margin: 14px 0 2px; color: var(--muted); font-size: .82rem; }
+.phone-footer { padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); text-align: center; font-size: .82rem; }
 .home-services { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; padding-bottom: 42px; }
 .service-panel { border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(19px, 3vw, 28px); background: #fff; }
 .service-panel h2 { font-size: 1.2rem; color: var(--forest); }
@@ -121,6 +159,7 @@ html:not(:lang(en)) .hero-summary h1 { max-width: none; font-size: clamp(1.95rem
   .claim-progress { grid-template-columns: repeat(3,minmax(0,1fr)); margin-block: 8px; }
   .progress-panel { padding: 15px; }
   .progress-footer { padding-top: 9px; }
+  .phone-log { overscroll-behavior-y: auto; }
 }
 .step-form.voice-only .answer-row { display: flex; }
 @media (max-width: 535px) {

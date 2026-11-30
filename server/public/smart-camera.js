@@ -29,14 +29,15 @@
       const checks = el('ul', 'sc-checks'); checks.setAttribute('aria-label', 'checks');
       const ck = {}; for (const k of ['light', 'sharp', 'steady', 'level']) { ck[k] = el('li', '', t('c_' + k)); checks.append(ck[k]); }
       const actions = el('div', 'sc-actions');
-      const torch = el('button', 'sc-soft', '🔦 ' + t('torch')); torch.type = 'button'; torch.hidden = true;
+      const torch = el('button', 'sc-soft', t('torch')); torch.type = 'button'; torch.hidden = true;
       const shutter = el('button', 'sc-shutter'); shutter.type = 'button'; shutter.setAttribute('aria-label', t('capture'));
-      const retake = el('button', 'sc-soft', '↺ ' + t('retake')); retake.type = 'button'; retake.hidden = true;
-      const voice=el('button','sc-soft','🎤');voice.type='button';voice.setAttribute('aria-label',t('micLabel'));
+      const retake = el('button', 'sc-soft', t('retake')); retake.type = 'button'; retake.hidden = true;
+      const voice=el('button','sc-soft');voice.type='button';voice.setAttribute('aria-label',t('micLabel'));
+      voice.innerHTML='<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#mic"></use></svg>';
       actions.append(torch, shutter, retake,voice);
       // Our own translated button instead of the browser's English "Choose file".
       const pick = el('label', 'sc-pick'); const file = el('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp';
-      pick.append(el('span', '', '🖼️ ' + t('pickFile')), file);
+      pick.append(el('span', '', t('pickFile')), file);
       const err = el('p', 'sc-err'); err.hidden = true;
       const work = el('canvas'); work.hidden = true;
       box.append(vf, checks, actions, err, pick, work);

@@ -19,7 +19,7 @@
   // ---------- words on screen ----------
   function fillSelect(sel, keys, prefix) {
     const keep = sel.value; sel.replaceChildren(new Option(t('desk_choose'), ''));
-    for (const k of keys) sel.append(new Option(`${(prefix === 'crop_' ? lex.cropIcons : lex.causeIcons)[k] || ''} ${t(prefix + k)}`, k));
+    for (const k of keys) sel.append(new Option(t(prefix + k), k));
     sel.value = keep;
   }
   function translate() {
@@ -151,7 +151,7 @@
       const body = document.createElement('div');
       const h = document.createElement('h3'); h.textContent = `${r.farmerName || t('desk_viaChat')} · ${r.village || '—'}`;
       const p = document.createElement('p');
-      const bits = [r.crop && `${lex.cropIcons[r.crop] || ''} ${(L.text[lang]['crop_'+r.crop] || r.crop)}`, r.cause && (L.text[lang]['cause_'+r.cause] || r.cause),
+      const bits = [r.crop && (L.text[lang]['crop_'+r.crop] || r.crop), r.cause && (L.text[lang]['cause_'+r.cause] || r.cause),
         r.areaAcres != null && `${r.areaAcres} ${t('u_acre')}${r.areaSaid && !/acre/.test(r.areaSaid) ? ` (${r.areaSaid.replace(/[a-z]+$/, u => L.text[lang]['u_' + u] || u)})` : ''}`, r.damagePct != null && `${r.damagePct}%`,
         // Date-only losses arrive as midnight: show the day, not a made-up '12:00 am'.
         r.lossAt && new Date(r.lossAt).toLocaleString(code(), /T00:00(:00)?/.test(r.lossAt) ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })].filter(Boolean);

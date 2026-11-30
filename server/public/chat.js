@@ -20,7 +20,6 @@
   };
   const K = { lang: 'bimasathi-language', hands: 'bimasathi-handsfree', draft: 'bimasathi-chat-draft', reports: 'bimasathi-chat-reports', pending: 'bimasathi-chat-pending', rejected: 'bimasathi-camera-claims' };
   const FIELDS = ['crop', 'cause', 'date', 'area', 'damage', 'village'];
-  const FIELD_ICON = { crop: '🌾', cause: '⛈️', date: '📅', area: '📐', damage: '💔', village: '🏡' };
   const HOUR = 3600000, DAY = 24 * HOUR;
   let turnId=0, saving=false, sessionReady=false;
 
@@ -113,7 +112,7 @@
       bot(line); turn(line);
     } else { // second silence: picture buttons, and stop auto-listening until a tap
       const line = `${t('notHeard')} ${S.field === 'village' ? t('typeHere') : t('pickBelow')}`;
-      bot(line); pictures(S.field); turn(line, { listenAfter: false });
+      bot(line); fieldChoices(S.field); turn(line, { listenAfter: false });
     }
   }
 
@@ -132,17 +131,17 @@
     const { m, meta } = bubble('bot', text);
     if (typeof text === 'string') {
       lastBotText = text;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'replay'; b.textContent = '🔊'; b.setAttribute('aria-label', t('hearAgain'));
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'replay'; b.setAttribute('aria-label', t('hearAgain'));
+      b.innerHTML = '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#volume"></use></svg>';
       b.addEventListener('click', () => say(text)); meta.prepend(b);
     }
     return m;
   }
   const me = text => bubble('me', text);
-  function chips(list, { pictures = false } = {}) {
-    const box = $('chips'); box.replaceChildren(); box.classList.toggle('pictures', pictures);
+  function chips(list, { grid = false } = {}) {
+    const box = $('chips'); box.replaceChildren(); box.classList.toggle('choice-grid', grid);
     for (const c of list) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
-      if (c.icon) { const i = document.createElement('span'); i.className = 'pic'; i.textContent = c.icon; i.setAttribute('aria-hidden', 'true'); b.append(i); }
       b.append(document.createTextNode(c.label));
       b.addEventListener('click', () => { stopListening(); hush(); box.replaceChildren(); me(c.label); c.run(); });
       box.append(b);
@@ -170,7 +169,7 @@
     const h = document.createElement('h3'); h.textContent = t('gotIt');
     const dl = document.createElement('dl');
     for (const f of FIELDS) {
-      const dt = document.createElement('dt'); dt.innerHTML = ''; const ic = document.createElement('span'); ic.textContent = FIELD_ICON[f]; ic.setAttribute('aria-hidden', 'true'); dt.append(ic, document.createTextNode(t('f_' + f)));
+      const dt = document.createElement('dt'); dt.textContent = t('f_' + f);
       const dd = document.createElement('dd'); const has = S.claim[f] != null;
       dd.textContent = has ? label[f](S.claim) : '—'; if (!has) dd.className = 'missing';
       dl.append(dt, dd);
@@ -193,7 +192,7 @@
     if (h === null || S.stage === 'menu' && !S.claim.date) { bar.hidden = true; return; }
     bar.hidden = false; bar.classList.toggle('urgent', h < 24);
     const est = estimated();
-    bar.replaceChildren(h > 0 ? `⏳ ${est ? '~' : ''}${t('hoursShort', { h })}` : t(est ? 'deadlinePassed' : 'deadlineUnknown'));
+    bar.replaceChildren(h > 0 ? `${est ? '~' : ''}${t('hoursShort', { h })}` : t(est ? 'deadlinePassed' : 'deadlineUnknown'));
     if (est) { const note = document.createElement('small'); note.className = 'deadline-note'; note.textContent = t('deadlineUnknown'); bar.append(note); }
   }
   setInterval(renderDeadline, 60000);
@@ -232,7 +231,7 @@
     if (!S.photosAsked || S.stage==='photos') {
       S.stage = 'photos'; S.photosAsked = true; save();
       const line = t('photoAsk'); bot(line);
-      chips([{ label: '📷 ' + t('photoBtn'), run: takePhotos }, { label: t('photoSkip'), run: () => { S.stage='collect';next(); } }]);
+      chips([{ label: t('photoBtn'), run: takePhotos }, { label: t('photoSkip'), run: () => { S.stage='collect';next(); } }]);
       return turn(line);
     }
     return readback();
@@ -240,7 +239,7 @@
   function askField(f) {
     S.stage = 'collect'; S.field = f; save();
     const line = S.fails ? t('simple_' + f) : t('ask_' + f);
-    bot(line); pictures(f);
+    bot(line); fieldChoices(f);
     const saveButton=document.createElement('button');saveButton.type='button';saveButton.className='chip';saveButton.textContent=t('saveDraft');saveButton.addEventListener('click',()=>submit(false));$('chips').append(saveButton);
     return turn(line);
   }
@@ -256,38 +255,37 @@
   function askWhatsWrong() {
     S.stage = 'fix'; save();
     const line = t('whatWrong'); bot(line);
-    chips(FIELDS.map(f => ({ label: t('f_' + f), icon: FIELD_ICON[f], run: () => { S.editField=f;S.fails=0;next(); } })), { pictures: true });
+    chips(FIELDS.map(f => ({ label: t('f_' + f), run: () => { S.editField=f;S.fails=0;next(); } })), { grid: true });
     return turn(line);
   }
   function yesNo(onYes, onNo) {
     S.onYes = onYes; S.onNo = onNo;
-    chips([{ label: '✅ ' + t('yes'), run: onYes }, { label: '❌ ' + t('no'), run: onNo }]);
+    chips([{ label: t('yes'), run: onYes }, { label: t('no'), run: onNo }]);
   }
 
-  // Picture buttons for people who cannot be understood by voice (noise, accent).
-  function pictures(f) {
+  function fieldChoices(f) {
     if (!f) return chips(menuChips());
     const set = (val) => () => { S.claim[f] = val; S.fails = 0; next(); };
     const now = Date.now();
     const opts = {
-      crop: Object.keys(lex.crops).map(k => ({ label: t('crop_' + k), icon: lex.cropIcons[k], run: set(k) })),
-      cause: Object.keys(lex.causes).map(k => ({ label: t('cause_' + k), icon: lex.causeIcons[k], run: set(k) })),
-      date: [0, 1, 2, 3].map(d => ({ label: t('day' + d), icon: '📅', run: () => { const x = new Date(now - d * DAY); x.setHours(0, 0, 0, 0); S.claim.date = { ms: x.getTime(), daysAgo: d }; S.fails = 0; next(); } })),
-      area: [1, 2, 3, 5, 10].map(n => ({ label: `${n}`, icon: '📐', run: set({ n, unit: 'acre', acres: n }) })),
-      damage: [[25, '◔'], [50, '◑'], [75, '◕'], [100, '●']].map(([p, i]) => ({ label: ({ 25: t('d_quarter'), 50: t('d_half'), 75: t('d_3q'), 100: t('d_full') })[p], icon: i, run: set({ pct: p }) })),
+      crop: Object.keys(lex.crops).map(k => ({ label: t('crop_' + k), run: set(k) })),
+      cause: Object.keys(lex.causes).map(k => ({ label: t('cause_' + k), run: set(k) })),
+      date: [0, 1, 2, 3].map(d => ({ label: t('day' + d), run: () => { const x = new Date(now - d * DAY); x.setHours(0, 0, 0, 0); S.claim.date = { ms: x.getTime(), daysAgo: d }; S.fails = 0; next(); } })),
+      area: [1, 2, 3, 5, 10].map(n => ({ label: `${n}`, run: set({ n, unit: 'acre', acres: n }) })),
+      damage: [25, 50, 75, 100].map(p => ({ label: ({ 25: t('d_quarter'), 50: t('d_half'), 75: t('d_3q'), 100: t('d_full') })[p], run: set({ pct: p }) })),
       village: [],
     }[f];
     if (f === 'village') { $('text').focus(); return; }
-    chips(opts || [], { pictures: true });
+    chips(opts || [], { grid: true });
   }
   const menuChips = () => [
-    { label: t('menuReport'), icon: '🌾', run: () => { const caseId=Object.values(S.claim).some(v=>v!=null)?null:S.caseId,version=S.version;S = fresh();S.caseId=caseId;S.version=version;S.stage = 'collect'; spokeDeadline = false; next(); } },
-    { label: t('menuRejected'), icon: '📄', run: startRejected },
-    { label: t('menuHelp'), icon: '❓', run: help },
-    { label:t('saveDraft'),icon:'💾',run:()=>submit(false) },
-    { label:t('proofs'),icon:'📎',run:addProof },
-    { label:t('continueDraft'),icon:'📂',run:resumeSaved },
-    { label:t('retry'),icon:'↻',run:()=>window.BimaChat.flush() },
+    { label: t('menuReport'), run: () => { const caseId=Object.values(S.claim).some(v=>v!=null)?null:S.caseId,version=S.version;S = fresh();S.caseId=caseId;S.version=version;S.stage = 'collect'; spokeDeadline = false; next(); } },
+    { label: t('menuRejected'), run: startRejected },
+    { label: t('menuHelp'), run: help },
+    { label:t('saveDraft'),run:()=>submit(false) },
+    { label:t('proofs'),run:addProof },
+    { label:t('continueDraft'),run:resumeSaved },
+    { label:t('retry'),run:()=>window.BimaChat.flush() },
   ];
   function help() { const line = t('help'); bot(line); chips(menuChips()); return turn(line); }
 
@@ -295,7 +293,7 @@
   async function takePhotos() {
     stopListening(); clearChips();
     const photos = await window.SmartCamera.capture({ shots: ['wide', 'close'], t, say: (txt, o) => say(txt, o) });
-    if (!photos) { const line = t('photoAsk'); bot(line); chips([{ label: '📷 ' + t('photoBtn'), run: takePhotos }, { label: t('photoSkip'), run: () => {S.stage='collect';next();} }]); return turn(line); }
+    if (!photos) { const line = t('photoAsk'); bot(line); chips([{ label: t('photoBtn'), run: takePhotos }, { label: t('photoSkip'), run: () => {S.stage='collect';next();} }]); return turn(line); }
     try { const kept=await window.BimaChat.savePhotos(S.draftId,photos);S.photos=kept.length; } catch {bot(t('needsAttention'));return turn(t('needsAttention'),{listenAfter:false});}
     showPhotos(photos); S.stage='collect';save();
     const line = t('photoDone'); bot(line); await say(line);
@@ -306,7 +304,7 @@
       const box = document.createElement('div');
       const img = document.createElement('img'); img.src = p.url; img.alt = t('shot_' + p.kind);
       const cap = document.createElement('p');
-      cap.textContent = `${t('shot_' + p.kind)} · ${p.origin==='gallery'?t('pickFile'):t('takenAt', { time: new Date(p.at).toLocaleTimeString(code(), { hour: 'numeric', minute: '2-digit' }) })}${p.place ? ' · 📍' : ''}`;
+      cap.textContent = `${t('shot_' + p.kind)} · ${p.origin==='gallery'?t('pickFile'):t('takenAt', { time: new Date(p.at).toLocaleTimeString(code(), { hour: 'numeric', minute: '2-digit' }) })}`;
       box.append(img, cap); bubble('me photo-msg', box);
     }
   }
@@ -405,7 +403,7 @@
     // Noise: low recognition confidence -> never guess, ask to repeat.
     if (!typed && confidence > 0 && confidence < 0.45) {
       S.fails++; save(); const line = S.fails >= 2 ? `${t('notSure')} ${S.field === 'village' ? t('typeHere') : t('pickBelow')}` : t('notSure');
-      bot(line); if (S.fails >= 2) pictures(S.field); return turn(line);
+      bot(line); if (S.fails >= 2) fieldChoices(S.field); return turn(line);
     }
     // Mixed language: if he speaks in another script, reply in that language from now on.
     // Input can code-switch. Only an explicit choice changes the reply language.
@@ -470,7 +468,7 @@
   function notUnderstood(yesNoQuestion = false) {
     S.fails++; save();
     let line = t('notSure');
-    if (S.fails >= 2) { line += ' ' + (S.field === 'village' ? t('typeHere') : t('pickBelow')); if (yesNoQuestion) yesNo(S.onYes, S.onNo); else pictures(S.field); }
+    if (S.fails >= 2) { line += ' ' + (S.field === 'village' ? t('typeHere') : t('pickBelow')); if (yesNoQuestion) yesNo(S.onYes, S.onNo); else fieldChoices(S.field); }
     else if (S.field) line = t('simple_' + S.field);
     if (yesNoQuestion) yesNo(S.onYes, S.onNo);
     bot(line); return turn(line);
@@ -502,7 +500,7 @@
 
   // ---------- network ----------
   function net() {
-    const off = !navigator.onLine; $('offline').hidden = !off; $('offline').textContent = off ? '📵 ' + t('offline') : '';
+    const off = !navigator.onLine; $('offline').hidden = !off; $('offline').textContent = off ? t('offline') : '';
     if (off) save();
   }
   window.addEventListener('offline', net);

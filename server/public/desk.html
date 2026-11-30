@@ -39,11 +39,11 @@
     <h1 id="entry-title" data-t="desk_newTitle"></h1>
     <p class="hint" data-t="desk_hint"></p>
     <div class="voice-row">
-      <button id="mic" class="mic" type="button" aria-pressed="false" aria-keyshortcuts="Alt+M"><span aria-hidden="true">🎤</span><span id="mic-label" data-t="desk_mic"></span></button>
+      <button id="mic" class="mic" type="button" aria-pressed="false" aria-keyshortcuts="Alt+M"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#mic"></use></svg><span id="mic-label" data-t="desk_mic"></span></button>
       <form id="say-form" class="say-form" autocomplete="off">
         <label class="sr" for="say" data-t="desk_mic"></label>
         <input id="say" type="text" enterkeyhint="send">
-        <button class="btn" type="submit" aria-label="Send">➤</button>
+        <button class="btn" type="submit" aria-label="Send"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#send"></use></svg></button>
       </form>
     </div>
     <p class="example" data-t="desk_example"></p>
@@ -71,7 +71,7 @@
     <div class="queue-head">
       <div><h2 id="queue-title" data-t="desk_queue"></h2><p class="sub" data-t="desk_sub"></p></div>
       <div class="queue-tools">
-        <button id="read" class="btn" type="button"><span aria-hidden="true">🔊</span> <span data-t="desk_readList"></span></button>
+        <button id="read" class="btn" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#volume"></use></svg><span data-t="desk_readList"></span></button>
         <button id="refresh" class="btn" type="button" data-t="desk_refresh"></button>
       </div>
     </div>

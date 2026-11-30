@@ -1,7 +1,6 @@
 .vnav { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; display: flex; align-items: center; gap: 8px;
   min-height: 48px; padding: 0 16px; border: 1px solid #124337; border-radius: 8px; background: #124337; color: #fff; font: inherit; font-weight: 650; font-size: .95rem;
   cursor: pointer; }
-.vnav span[aria-hidden] { font-size: 1.5rem; }
 .vnav.on { background: #e4f3eb; color: #124337; }
 .vnav:focus-visible { outline: 3px solid #448976; outline-offset: 3px; }
 .vnav-tip { position: fixed; right: 16px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 30; max-width: min(360px, calc(100vw - 32px)); margin: 0;

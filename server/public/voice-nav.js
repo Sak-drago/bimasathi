@@ -14,7 +14,7 @@
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/voice-nav.css'; document.head.append(css);
   const btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'vnav'; btn.setAttribute('aria-keyshortcuts', 'Alt+M');
-  btn.innerHTML = '<span aria-hidden="true">🎤</span><span class="vnav-label"></span>';
+  btn.innerHTML = '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#mic"></use></svg><span class="vnav-label"></span>';
   const tip = document.createElement('p'); tip.className = 'vnav-tip'; tip.setAttribute('role', 'status'); tip.setAttribute('aria-live', 'polite'); tip.hidden = true;
   document.body.append(tip, btn);
   const label = () => { btn.querySelector('.vnav-label').textContent = t('micLabel'); btn.setAttribute('aria-label', `${t('micLabel')} — ${t('navHelp')}`); };

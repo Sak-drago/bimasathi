@@ -38,16 +38,31 @@
         </div>
         <p class="service-note" data-copy="Use the website or WhatsApp. You can continue a linked case on either.">Use the website or WhatsApp. You can continue a linked case on either.</p>
       </div>
-      <section class="process-preview" aria-labelledby="process-title">
-        <h2 id="process-title" data-copy="Your claim, step by step">Your claim, step by step</h2>
-        <ol>
-          <li data-copy="Choose SBI General or ICICI Lombard">Choose SBI General or ICICI Lombard</li>
-          <li data-copy="Confirm farmer and loss details">Confirm farmer and loss details</li>
-          <li data-copy="Add photos or supporting documents">Add photos or supporting documents</li>
-          <li data-copy="Review and download your claim form">Review and download your claim form</li>
-        </ol>
-        <p data-copy="A saved draft is separate from an official report.">A saved draft is separate from an official report.</p>
-      </section>
+      <figure class="phone-preview">
+          <header class="phone-header">
+            <img src="/logo.svg" alt="" width="36" height="36">
+            <div>
+              <strong>BimaSathi</strong>
+              <h2 id="phone-title" data-copy="Example conversation">Example conversation</h2>
+            </div>
+          </header>
+          <div class="phone-log" role="region" aria-labelledby="phone-title" aria-describedby="phone-hint" tabindex="0">
+            <ol class="phone-messages">
+              <li><p data-copy="Choose SBI General or ICICI Lombard">Choose SBI General or ICICI Lombard</p></li>
+              <li class="phone-answer"><span class="visually-hidden" data-copy="Farmer">Farmer</span><p>SBI General</p></li>
+              <li><p data-t="ask_crop">Which crop was damaged?</p></li>
+              <li class="phone-answer"><span class="visually-hidden" data-copy="Farmer">Farmer</span><p data-t="crop_wheat">Wheat</p></li>
+              <li><p data-t="ask_date">When did it happen?</p></li>
+              <li class="phone-answer"><span class="visually-hidden" data-copy="Farmer">Farmer</span><p><time id="phone-loss-date" datetime="2026-11-26">26 November 2026</time></p></li>
+              <li><p data-copy="Add photos or supporting documents">Add photos or supporting documents</p></li>
+              <li class="phone-answer"><span class="visually-hidden" data-copy="Farmer">Farmer</span><p data-copy="Crop photos">Crop photos</p></li>
+              <li><p data-copy="File received and saved.">File received and saved.</p></li>
+              <li><p data-copy="Review and download your claim form">Review and download your claim form</p></li>
+            </ol>
+            <p class="phone-note" data-copy="A saved draft is separate from an official report.">A saved draft is separate from an official report.</p>
+          </div>
+          <figcaption id="phone-hint" class="phone-footer" data-copy="Scroll to see the full conversation">Scroll to see the full conversation</figcaption>
+      </figure>
     </section>
     <section class="home-services" aria-label="Other services">
       <article class="service-panel">

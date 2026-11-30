@@ -1,3 +1,5 @@
+@import url('/ui-icons.css');
+
 /* Operator voice desk: one spoken line fills the form; queue sorted by hours left. */
 :root {
   --green: #124337; --green-2: #1c6550; --ink: #152922; --muted: #4e685c; --line: #d5e3da; --paper: #f5f8f6;
@@ -38,7 +40,6 @@ h2 { font-size: 1.3rem; margin: 0; }
 .hint { margin: 0 0 14px; color: var(--muted); }
 .voice-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .mic { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 15px; border: 1px solid #a9cdbd; border-radius: 8px; background: var(--ok-bg); color: var(--green); font-weight: 700; cursor: pointer; }
-.mic span[aria-hidden] { font-size: 1.05rem; }
 .mic.on { background: var(--green); color: #fff; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 12px rgba(217,48,37,.18); } }
 .say-form { flex: 1; min-width: 220px; display: flex; gap: 8px; }

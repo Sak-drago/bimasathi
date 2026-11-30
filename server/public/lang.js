@@ -1207,7 +1207,6 @@ window.BIMA_LANG.lexicon = {
     gram: ['gram', 'chana', 'chickpea', 'चना', 'चने', 'हरभरा', 'ਛੋਲੇ', 'ছোলা', 'ચણા', 'ಕಡಲೆ', 'கொண்டைக்கடலை', 'శనగ', 'കടല', 'ବୁଟ'],
     bajra: ['bajra', 'millet', 'बाजरा', 'बाजरी', 'ਬਾਜਰ', 'বাজরা', 'બાજરી', 'ಸಜ್ಜೆ', 'கம்பு', 'సజ్జ', 'കമ്പ്', 'ବାଜରା']
   },
-  cropIcons: { wheat: '🌾', paddy: '🌱', cotton: '☁️', mustard: '🌼', sugarcane: '🎋', soybean: '🫘', maize: '🌽', gram: '🟤', bajra: '🌿' },
   causes: {
     hail: ['hail', 'ole', 'ola', 'olay', 'gade', 'gadey', 'gaday', 'ओले', 'ओला', 'ओलों', 'गड़े', 'गड़ा', 'गारपीट', 'गार', 'ਗੜੇ', 'ਗੜਿ', 'শিলা', 'કરા', 'ಆಲಿಕಲ್ಲು', 'ஆலங்கட்டி', 'వడగళ్', 'వడగండ్', 'ആലിപ്പഴ', 'କରକା'],
     flood: ['flood', 'baadh', 'badh', 'बाढ़', 'बाढ', 'पूर', 'ਹੜ੍ਹ', 'ਹੜ', 'বন্যা', 'પૂર', 'ಪ್ರವಾಹ', 'வெள்ள', 'వరద', 'വെള്ളപ്പൊക്ക', 'ବନ୍ୟା'],
@@ -1218,7 +1217,6 @@ window.BIMA_LANG.lexicon = {
     fire: ['fire', 'aag', 'आग', 'ਅੱਗ', 'আগুন', 'આગ', 'ಬೆಂಕಿ', 'தீப்பிடி', 'అగ్ని', 'തീപിടി', 'ନିଆଁ'],
     frost: ['frost', 'pala', 'paala', 'पाला', 'ਕੋਰਾ', 'তুষার', 'હિમ', 'ಹಿಮ', 'உறைபனி', 'మంచు', 'മഞ്ഞ', 'କାକର']
   },
-  causeIcons: { hail: '🧊', rain: '🌧️', flood: '🌊', drought: '☀️', pest: '🐛', storm: '🌪️', fire: '🔥', frost: '❄️' },
   // acres per unit. Bigha differs from state to state, so the app ALWAYS reads the
   // converted acres back and asks the farmer to confirm. bighaAcres is per language.
   units: {
