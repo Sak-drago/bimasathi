@@ -75,6 +75,25 @@ test('media URLs cannot target arbitrary servers or local services', () => {
     }
 });
 
+test('the website opens the operator workspace and redirects retired pages', async t => {
+    const server = createApp({}, {}).listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const home = await fetch(base);
+    assert.equal(home.status, 200);
+    assert.match(await home.text(), /<body data-mode="operator"/);
+    for (const page of ['/index.html', '/chat.html?quick=1', '/claim.html', '/camera.html']) {
+        const response = await fetch(base + page, { redirect: 'manual' });
+        assert.equal(response.status, 302, page);
+        assert.equal(response.headers.get('location'), '/', page);
+    }
+    assert.equal((await fetch(base + '/chat.js')).status, 404);
+    for (const page of ['operator.html', 'desk.html', 'farmer.html', 'document.html', 'capture.html']) {
+        assert.equal((await fetch(base + '/' + page)).status, 200, page);
+    }
+});
+
 test('HTTP verification, invalid signatures, and failed persistence behave correctly', async t => {
     const pool = { query: async () => ({ rows: [], rowCount: 0 }), connect: async () => { throw Object.assign(new Error('offline'), { code: 'TEST_OFFLINE' }); } };
     const config = { verifyToken: 'verify-test', appSecret: 'test-secret', phoneId: '123', operatorPassword: 'x'.repeat(32) };

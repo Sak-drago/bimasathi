@@ -35,8 +35,7 @@ function createApp(pool, config) {
         keys: { sarvam: Boolean(config.sarvamKey), whatsapp: Boolean(config.metaToken && config.phoneId) },
         serverVoice: Boolean(config.sarvamKey && config.speechOutputEnabled),
     }));
-    // The old stand-alone camera page now lives inside the chat.
-    app.get('/camera.html', (req, res) => res.redirect(301, '/chat.html#rejected'));
+    app.get(['/index.html', '/chat.html', '/claim.html', '/camera.html'], (req, res) => res.redirect('/'));
     app.get('/webhook/whatsapp', (req, res) => {
         if (config.verifyToken && req.query['hub.mode'] === 'subscribe'
             && req.query['hub.verify_token'] === config.verifyToken && typeof req.query['hub.challenge'] === 'string') {
@@ -89,7 +88,7 @@ function createApp(pool, config) {
             queue: queue.rows });
     });
     app.post('/api/setup/check', async (req, res) => {requireRole(req.actor);res.json(await inspectMeta(config));});
-    app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html' }));
+    app.use(express.static(path.join(__dirname, 'public'), { index: 'operator.html' }));
     app.use((error, req, res, next) => {
         console.error('HTTP request failed:', error.code || error.name);
         if (!res.headersSent) res.status(error.status || 500).json({ error: error.public ? error.message : 'Request could not be completed.' });

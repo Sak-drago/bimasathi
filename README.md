@@ -2,13 +2,13 @@
 
 The active runtime is a self-hosted Node.js application, PostgreSQL database and private evidence storage deployed with Docker. WhatsApp and the website share cases, reviewed fields, documents, tasks, consent and audit history. No AWS runtime or managed database is used. Speech uses Sarvam Saaras v4 and Bulbul v4 Flash; AI assistance uses Sarvam-105B with source-linked, unconfirmed suggestions. Document text extraction/OCR runs locally.
 
-The shared repository is [Sak-drago/bimasathi](https://github.com/Sak-drago/bimasathi). The home page opens the farmer voice chat at `/chat.html`; `/desk.html` provides the new operator voice desk, and `/operator.html` keeps the detailed case workspace.
+The home page opens the operator case workspace. Its navigation includes the voice desk at `/desk.html`. Farmers start claims through WhatsApp and can open private case, capture and document links from the bot. [Sak-drago/bimasathi repository](https://github.com/Sak-drago/bimasathi)
 
 For a fresh clone without keys, run `docker compose up -d --build` and open http://localhost:3000. The app shows its demo operator password only when no private operator password is configured. Add your own private configuration to enable the connected services.
 
 For an existing installation with `.env.selfhost`, use `node scripts/docker-selfhost.js up -d --build`. This helper retains the `bimasathi-selfhost` project name, existing database/evidence volumes and configured host port. Set `COMPOSE_PROJECT_NAME` explicitly if your installation uses another project name. Keep environment files and private ZIP exports out of GitHub.
 
-Open **http://localhost:3100/** for the home page and **http://localhost:3100/operator.html** for the operator workspace. Sign in as project administrator with a blank email and the existing `OPERATOR_PASSWORD` from ignored `.env.selfhost`. All staff need case-specific farmer approval; see the access steps below.
+Open **http://localhost:3100/** for the operator workspace. Sign in as project administrator with a blank email and the existing `OPERATOR_PASSWORD` from ignored `.env.selfhost`. Staff need case-specific farmer approval to access cases.
 
 ```powershell
 npm.cmd install
@@ -27,7 +27,7 @@ See [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) for the exact Meta steps. Your person
 - Human document reading, missing-item concierge, source mismatches, sourced deadline rules, tasks and consented follow-ups.
 - Versioned claim/grievance/request/handover PDFs; farmer approval; separate sourced submission, acknowledgement, survey and payment records.
 - Helper and staff permissions with farmer-only approval, expiry and revocation; named staff roles, audit integrity, scoped analytics and incident counts.
-- Translated operator and farmer websites with an introductory language selector, remembered preferences, microphone capture, read-aloud, field dictation, spoken navigation, review confirmation and AI-assisted source reading.
+- Translated operator workspace and private farmer case pages with a language selector, remembered preferences, microphone capture, read-aloud, field dictation, spoken navigation, review confirmation and AI-assisted source reading.
 
 See [FEATURE_COVERAGE.md](FEATURE_COVERAGE.md) for all W01–W28 and O01–O21 mappings, boundaries, WhatsApp commands and access instructions. AI results remain reviewable candidates; live institutional integrations and field-validated dialect accuracy are not asserted.
 
@@ -43,13 +43,11 @@ Send `PORTAL` for a private farmer website link or `CAPTURE` for a camera task. 
 
 ## Verification
 
-The farmer chat and voice desk now create and read the same `CLM-...` cases as WhatsApp and the detailed forms. The old `voice_reports` rows remain stored as historical/demo records; they are not silently reassigned to farmers or exposed through the consent-controlled queue.
-
-Start at `/chat.html`. An anonymous browser receives a private HttpOnly session. After saving, choose **Continue this case on WhatsApp**, open the generated link and send its prefilled `CONNECT` message from the farmer's WhatsApp. The one-use link expires after 30 minutes. This connects the existing case and its original evidence to that number. Operators still need farmer-approved consent; readonly accounts cannot register reports. Existing private website links and forms continue to work.
+The voice desk shares `CLM-...` cases with WhatsApp and the operator workspace. Staff need farmer-approved access before editing existing cases. Existing case records and private WhatsApp links continue to work.
 
 Voice input/output uses the existing Sarvam settings on all pages: `SARVAM_API_KEY`, `VOICE_ENABLED=true`, `SPEECH_OUTPUT_ENABLED=true`, and `AI_ENABLED=true` with `SARVAM_CHAT_MODEL=sarvam-105b` for interpretation. No new provider key is required. Recognition detects the input language; an explicit spoken/menu language choice controls replies and is remembered. HTTPS and microphone/camera permission are required. The recorder stops after a speech pause, another mic press, or its duration limit. Speech and AI interpretation require a network connection.
 
-The browser retains unsent originals in IndexedDB and caches only the public application shell for offline reloads. API responses, private links and farmer files are never put in the service-worker cache. Saved-on-phone, queued, attachments-pending and server-received receipts are distinct. Stable draft/request/upload IDs prevent retry duplication; conflicting changes require a fresh review. A local save is not official submission. Clear browser data only after pending work has been received, particularly on a shared phone.
+The service worker caches the operator shell for offline reloads. API responses, private links and farmer files stay outside the cache. Stable draft/request/upload IDs prevent retry duplication and conflicting changes require a fresh review.
 
 Area decimals are preserved; acres/hectares must be explicit. Local units are not converted from a language preference. Partial dates remain unanswered. Corrections take priority over confirmation. The timer is shown only when a verified case rule supplies a deadline. Camera quality indicators remain advisory and gallery import time is not represented as original capture time.
 

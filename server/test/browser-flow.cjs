@@ -45,6 +45,8 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
    r.json({id:q.query.requestId});});
  app.post('/api/farmer-transcribe',express.raw({type:()=>true}),(q,r)=>r.json({text:state.transcript,language:'ta'}));
  app.get('/api/desk/reports',(q,r)=>r.json({reports:[]}));
+ // Retired pages stay available here to exercise legacy draft and upload recovery.
+ app.use(express.static(path.join(__dirname,'fixtures/legacy-browser')));
  app.use(express.static(path.join(__dirname,'../public')));
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_PATH}:{})});
