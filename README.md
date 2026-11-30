@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="#try-the-whatsapp-bot">WhatsApp bot</a> ·
+  <a href="#watch-bimasathi-in-action">Demo video</a> ·
   <a href="#run-the-judge-demo">Run the demo</a> ·
   <a href="#product-walkthrough">Product walkthrough</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -33,6 +34,18 @@ After crop loss, farmers have to describe the damage, gather evidence, and compl
 | **Judge demo** | Running the complete local product | `docker compose up --build` |
 | **Hosted workspace** | Reviewing the operator experience | [Open the live workspace](https://bimasathi-production.up.railway.app/) |
 | **Architecture** | Understanding the system design | [Jump to architecture](#architecture) |
+
+## Watch BimaSathi in action
+
+<p align="center">
+  <a href="https://youtu.be/cmeH9pYsItg">
+    <img src="docs/assets/bimasathi-demo-thumbnail.jpg" width="900" alt="Watch the BimaSathi Demo on YouTube">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://youtu.be/cmeH9pYsItg"><strong>▶ Watch the BimaSathi Demo on YouTube</strong></a>
+</p>
 
 ## Try the WhatsApp bot
 
