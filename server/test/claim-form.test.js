@@ -31,6 +31,7 @@ test('insurer field rules preserve spoken dates, decimal areas and conditional q
     assert.equal(parseDate('12 December 2026','proposed_harvest_date',date),'2026-12-12');
     const field=fields('sbi').find(f=>f.key==='insured_area_hectare');
     assert.deepEqual(parseField(field,'१.५ एकड़'),{value:1.5,unit:'acres'});
+    assert.deepEqual(parseField(field,'one point five acres'),{value:1.5,unit:'acres'});
     assert.equal(parseField(field,'1.5 bighas'),null);
     assert.equal(fields('sbi').some(f=>f.key==='harvesting_date'),false);
     assert.equal(fields('sbi',{loss_cause_primary:'post_harvest'}).some(f=>f.key==='harvesting_date'),true);
@@ -54,6 +55,7 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const { acceptWebhook,processMessage }=require('../service');
     const { createApp }=require('../index');
     const { getForm,revisionFor }=require('../claim-form');
+    const { prepareVoice }=require('../whatsapp-voice');
     const schema='claim_test_'+randomUUID().replace(/-/g,'');
     const admin=new Pool({connectionString:process.env.DATABASE_URL});
     await admin.query('CREATE SCHEMA '+schema);
@@ -76,12 +78,21 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const sender='919999000066';
     const image=await require('sharp')({create:{width:100,height:100,channels:3,background:'#369331'}}).png().toBuffer();
     let sequence=0;
-    async function chat(text, type='audio', file, phone=sender, plan){
+    async function chat(text, type='audio', file, phone=sender, plan, interpret){
         const message={id:'form-'+(++sequence),sender:phone,type,phoneId:config.phoneId,text:type==='audio'?undefined:text};
         await acceptWebhook(pool,{messages:[message],statuses:[]},config);
         const job=await claimJob(pool,'inbox');
         assert.ok(job);
-        await processMessage(pool,job,text,file,'',config,plan);
+        const voicePlan=interpret?await prepareVoice(pool,{aiEnabled:true,sarvamKey:'test'},job,text,async (url,request)=>{
+            const input=JSON.parse(request.body);
+            assert.equal(input.model,'sarvam-105b');
+            const context=JSON.parse(input.messages[1].content);
+            const result=await interpret(context);
+            return new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:JSON.stringify({
+                value:'',quote:context.transcript,...result,
+            })}}]}));
+        }):undefined;
+        await processMessage(pool,job,text,file,'',config,plan,voicePlan);
         return (await pool.query('SELECT * FROM outbox WHERE source_id=$1',[message.id])).rows[0];
     }
     function wireId(message,id){
@@ -93,6 +104,13 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
         return found;
     }
     const tap=(message,id)=>chat(wireId(message,id),'interactive');
+    const voice=(text,interpret,plan)=>chat(text,'audio',null,sender,plan,interpret);
+    const choose=(stage,title)=>(context)=>{
+        assert.equal(context.stage,stage);
+        const choice=context.actions.find(item=>item.label===title);
+        assert.ok(choice,`Missing ${title} in ${JSON.stringify(context.actions)}`);
+        return {intent:choice.id};
+    };
     const answers={
         farmer_name:'My name is Sample Farmer',father_name_or_spouse_name:'Sample Parent',gender:'female',farmer_address:'42 Sample Road, Rampur',
         bank_name:'Example Bank',bank_branch_location:'Rampur Branch',ifsc_code:'ABCD0123456',account_type:'savings account',has_crop_loan_or_kcc:'no',
@@ -150,11 +168,11 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
         return {bytes,doc:json.document};
     }
     await chat('BIMASATHI','text');
-    const firstMenu=await chat('English');
+    const firstMenu=await voice('Can we speak in English?',choose('choose a language','English / English'));
     assert.deepEqual(firstMenu.payload.interactive.rows.slice(0,2).map(row=>row.title),['New claim','Continue claim']);
-    const start=await chat('fill my form');
+    const start=await voice('Let me keep working on my insurance application',choose('Main menu','Continue the current claim'));
     assert.deepEqual(start.payload.interactive.buttons.slice(0,2).map(b=>b.title),['SBI General','ICICI Lombard']);
-    const selected=await chat('one');
+    const selected=await voice('It is the one from State Bank',choose('insurer selection','SBI General'));
     assert.match(selected.body,/Farmer name/);
     assert.match((await chat('download the claim form')).body,/Complete your details/);
     assert.match((await chat('photos and proof')).body,/unlock the proof step/);
@@ -169,7 +187,18 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.match(proposed.body,/Field village: Rampur/);
     assert.doesNotMatch(proposed.body,/Jaipur/);
     const voiceStory='My name is Sample Farmer. On 27th November, 2025, hail damaged 1.5 acres of wheat in Rampur village, Jaipur district, Rajasthan.';
-    const savedStory=await chat(voiceStory);
+    const uncertain=await voice('Where is the document?',context=>{
+        assert.equal(context.field.name,'Farmer name');
+        return {intent:'answer_field',value:'Where is the document'};
+    });
+    assert.match(uncertain.body,/couldn’t match.*current step/);
+    assert.equal((await getForm(pool,case1)).values.farmer_name,undefined);
+    const savedStory=await voice(voiceStory,context=>{
+        assert.equal(context.stage,'farmer details');
+        assert.equal(context.field.name,'Farmer name');
+        assert.equal(context.acceptsLossStory,true);
+        return {intent:'extract_loss_story'};
+    });
     assert.match(savedStory.body,/Farmer name: Sample Farmer\n/);
     assert.match(savedStory.body,/Father or spouse name/);
     const captured=(await getForm(pool,case1)).values;
@@ -179,7 +208,7 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     // a legacy menu pause. The next voice note repairs the name in that case.
     await pool.query("UPDATE claim_forms SET state=jsonb_set(jsonb_set(state,'{paused}','true'),'{values,farmer_name}',to_jsonb($2::text)) WHERE case_id=$1",[case1,voiceStory]);
     assert.match((await chat(voiceStory)).body,/Farmer name: Sample Farmer\n/);
-    const otherTasks=await chat('MENU','text');
+    const otherTasks=await voice('Please take me back to the beginning',choose('farmer details','Main menu'));
     assert.match(otherTasks.body,/^Main menu/);
     assert.doesNotMatch(otherTasks.body,/Father or spouse name/);
     assert.equal(otherTasks.payload.interactive.button,'Main menu');
@@ -188,7 +217,19 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const settings=await tap(secondary,'MENU 3');assert.equal(settings.payload.interactive.button,'More settings');
     assert.equal((await tap(settings,'MENU 2')).payload.interactive.button,'More actions');
     assert.match((await tap(otherTasks,'CONTINUE CLAIM')).body,/Father or spouse name/);
-    assert.match((await chat('Sample Parent')).body,/Saved Father or spouse name: Sample Parent/);
+    const staleVoice=await voice('Please use Sample Parent',async context=>{
+        await pool.query("UPDATE cases SET chat_state=chat_state || $2::jsonb WHERE id=$1",[case1,{voiceTestRevision:true}]);
+        assert.equal(context.field.name,'Father or spouse name');
+        return {intent:'answer_field',value:'Sample Parent',quote:'Sample Parent'};
+    });
+    assert.match(staleVoice.body,/conversation moved/);
+    assert.equal((await getForm(pool,case1)).values.father_name_or_spouse_name,undefined);
+    const answered=await voice('Family member is Sample Parent',context=>{
+        assert.equal(context.field.name,'Father or spouse name');
+        assert.doesNotMatch(JSON.stringify(context),/Sample Farmer|SAMPLE-1103/);
+        return {intent:'answer_field',value:'Sample Parent',quote:'Sample Parent'};
+    });
+    assert.match(answered.body,/Saved Father or spouse name: Sample Parent/);
     const category=await chat('repeat question');
     const savedCategory=await tap(category,'CLAIM SKIP social_category');
     assert.match(savedCategory.body,/Gender/);
@@ -197,7 +238,10 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.match((await chat('weather on')).body,/Reminders: on[\s\S]+Weather updates: on/);
     assert.match((await chat('quiet hours')).body,/both different times/);
     assert.match((await chat('Hi')).body,/times were unclear/i,'An open quiet-hours question does not reset to onboarding');
-    assert.match((await chat('9 PM to 7 AM')).body,/Quiet hours saved[\s\S]+Reminders: on[\s\S]+Weather updates: on[\s\S]+21:00 to 07:00/);
+    assert.match((await voice('Please stay quiet from 9 PM to 7 AM',c=>{
+        assert.equal(c.stage,'quiet hours');
+        return {intent:'answer_field',value:'21 to 7',quote:'9 PM to 7 AM'};
+    })).body,/Quiet hours saved[\s\S]+Reminders: on[\s\S]+Weather updates: on[\s\S]+21:00 to 07:00/);
     assert.match((await chat('repeat question')).body,/Gender/);
     await finishFields(case1);
     assert.match((await chat('review form')).body,/Add at least one crop/);
@@ -206,12 +250,12 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const proof=await chat('photos and proof');
     assert.deepEqual(proof.payload.interactive.rows.slice(0,2).map(r=>r.title),['Crop photos','Crop proof']);
     assert.equal(proof.payload.interactive.rows.some(r=>r.title==='Identity proof'),false);
-    const uploadPrompt=await tap(proof,'CLAIM PROOF crop_photo');
+    const uploadPrompt=await voice('I want to send a picture of the damaged plants',choose('choose proof type','Crop photos'));
     assert.match(uploadPrompt.body,/Send the file for Crop photos/);
     assert.match((await chat(undefined,'document',{buffer:Buffer.from('%PDF-'),mimeType:'application/pdf'})).body,/Crop photos must be images/);
     assert.match((await chat(undefined,'image',{buffer:image,mimeType:'image/png'})).body,/Saved Crop photograph/);
-    const firstReview=await chat('review form');
-    const page2=await tap(firstReview,'CLAIM NEXT');
+    const firstReview=await voice('Read the completed form back to me',choose('choose proof type','Review claim form'));
+    const page2=await voice('Keep reading the next section',choose('claim review','Next review page'));
     assert.match(page2.body,/Review 2\//);
     assert.match((await tap(firstReview,'CLAIM NEXT')).body,/earlier step[\s\S]+Review 2\//);
     assert.match((await tap(page2,'CLAIM BACK')).body,/Review 1\//);
@@ -222,14 +266,17 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     const newConfirm=await review(case1);
     assert.notEqual(oldConfirm,newConfirm);
     const stale=await chat(oldConfirm,'text');assert.match(stale.body,/Review/);assert.doesNotMatch(stale.body,/is ready/);
-    const ready=await chat('confirm claim form');
+    const refused=await voice('I do not confirm the claim form',choose('claim review','Confirm claim form'));
+    assert.match(refused.body,/couldn’t match/);
+    assert.equal((await getForm(pool,case1)).documentId,undefined);
+    const ready=await voice('I confirm the claim form',choose('claim review','Confirm claim form'));
     const sbi=await download(ready);
     const pack=await tap(ready,'PREPARATION PACK');
     assert.match(pack.body,/Draft prepared/);
     assert.match(pack.body,/document\.html#/);
     assert.match(sbi.doc.content,/Barley/);
     assert.equal((await PDFDocument.load(sbi.bytes)).getForm().getFields().length,2);
-    const fresh=await download(await chat('download claim form'));
+    const fresh=await download(await voice('Send me the PDF so I can keep it',choose('claim form ready','Download claim form')));
     assert.equal(fresh.doc.id,sbi.doc.id,'A repeat download refreshes the link for the same version');
     const newClaimMenu=await chat('main menu');
     const one=await tap(newClaimMenu,'NEW');

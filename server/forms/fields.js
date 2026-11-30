@@ -2,7 +2,7 @@
 
 const { _Get_Template: getTemplate } = require('./insurance-templates');
 const { cleanDictation } = require('../commands');
-const { digits, area, unknownPolicy } = require('../locale-values');
+const { digits, area, unknownPolicy, quantity, smallNumbers, shortNumber } = require('../locale-values');
 const { normalizeDate } = require('../conversation');
 const { privateFields } = require('./render');
 
@@ -86,21 +86,8 @@ const monthNames = Array.from({length:12}, (_, i) => new Date(Date.UTC(2024,i,2)
 const hindiMonths = ['जनवरी','फरवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'];
 hindiMonths.forEach((name,index) => monthNames[index].push(name, name.replace('ं','म्')));
 
-const smallNumbers = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',
-    'thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
-const tens = ['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
 const ordinals = ['','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth',
     'thirteenth','fourteenth','fifteenth','sixteenth','seventeenth','eighteenth','nineteenth','twentieth'];
-function shortNumber(words) {
-    if(words.length===1 && /^\d{1,2}$/u.test(words[0]))return Number(words[0]);
-    const direct=words.length===1?smallNumbers.indexOf(words[0]):-1;
-    if(direct>=0)return direct;
-    const ten=tens.indexOf(words[0]);
-    if(ten<2)return;
-    if(words.length===1)return ten*10;
-    const unit=smallNumbers.indexOf(words[1]);
-    if(words.length===2&&unit>0&&unit<10)return ten*10+unit;
-}
 function spokenDay(words) {
     const ordinal=ordinals.indexOf(words.at(-1));
     if(ordinal>0) {
@@ -184,7 +171,9 @@ function parseField(field, input, now) {
     if (field.type === 'area' || field.key.endsWith('_hectare')) return area(value);
     if (field.type === 'number') {
         const numeric = value.replace(/^(?:₹|rs\.?|inr)\s*/iu,'').replace(/\s*(?:rupees?|रुपये|रुपए)$/iu,'').replace(/,/g,'');
-        return /^\d{1,9}(?:\.\d{1,2})?$/.test(numeric) ? numeric : null;
+        const amount=quantity(numeric);
+        return /^\d{1,9}(?:\.\d{1,2})?$/u.test(numeric)?numeric:
+            amount!=null && /^\d{1,9}(?:\.\d{1,2})?$/u.test(String(amount))?String(amount):null;
     }
     if (field.key.endsWith('_pin_code')) return /^[1-9]\d{5}$/.test(value.replace(/\s/g,'')) ? value.replace(/\s/g,'') : null;
     if (field.key === 'mobile_number') return /^(?:\+?91[ -]?)?[6-9]\d{9}$/.test(value.replace(/[ -]/g,'')) ? value.replace(/[ +\-]/g,'').slice(-10) : null;

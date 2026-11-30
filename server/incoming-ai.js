@@ -21,8 +21,8 @@ function needsAI(text, media) {
     if (/^(?:ACCEPT AI|REJECT AI|APPROVE|DENY|REVOKE|HELPER|OPEN|NEW|STOP|REVIEW|MENU|PORTAL|CAPTURE|PACK|APPEAL|TASKS|TASK|EVIDENCE|DOCUMENTS|PERMISSIONS|HUMAN|REQUEST|SURVEY|PAYMENT|PHOTO|NOTE|SEASON|PARCEL|STATE|DISTRICT|SCHEME|PERIL|STAGE|SOWING|POLICY|AREA|DATE|CROP|VILLAGE|CLOSE|REOPEN|FEEDBACK|ACK|SENT|ASSIGN|CONSENT|SHARE|RETENTION|RENEWAL|COMMUNITY)(?:\s|$)/iu.test(normalizeInput(value))) return false;
     return true;
 }
-async function prepareIncomingAI(pool, config, job, text, media) {
-    if (!config.aiEnabled || !config.sarvamKey || !needsAI(text, media)) return;
+async function prepareIncomingAI(pool, config, job, text, media, voiceIntent) {
+    if (!config.aiEnabled || !config.sarvamKey || voiceIntent!=='story' && !needsAI(text, media)) return;
     const farmer = (await pool.query('SELECT active_case_id,intro_sent,onboarding_pending,language FROM farmers WHERE phone=$1', [job.sender])).rows[0];
     if(!farmer?.intro_sent||farmer.onboarding_pending)return;
     if (!farmer?.active_case_id) return;
@@ -30,7 +30,7 @@ async function prepareIncomingAI(pool, config, job, text, media) {
     const form=await getForm(pool,farmer.active_case_id);
     const formVoice=form && !form.paused && !/^READ DOC(?:UMENT)?\s/iu.test(String(text || ''));
     if(formVoice && (media || job.payload.type!=='audio' || form.picking || form.editField || form.editPage!=null ||
-        form.documentId || !looksLikeFormStory(text,farmer.language) ||
+        form.documentId || voiceIntent!=='story' && !looksLikeFormStory(text,farmer.language) ||
         /\b(?:aadhaar|aadhar|otp|password|bank account number)\b|आधार|ओटीपी|पासवर्ड|(?:\d[\s-]?){12,}/iu.test(text)))return;
     const c = await flow.context(pool, { kind: 'farmer', id: job.sender }, farmer.active_case_id);
     if(formVoice && (c.claim.farmer_phone!==job.sender || c.claim.status==='Closed' || ['appeal','intake'].includes(c.claim.chat_state?.flow)))return;

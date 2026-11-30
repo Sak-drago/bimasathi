@@ -17,6 +17,7 @@ const welcome=require('./welcome');
 const claimForms=require('./claim-form');
 const {handlePreferences}=require('./chat-preferences');
 const chatControls=require('./interactive');
+const { snapshot:voiceSnapshot }=require('./whatsapp-voice');
 
 async function acceptWebhook(pool, parsed, config) {
     return transaction(pool, async client => {
@@ -47,9 +48,9 @@ async function acceptWebhook(pool, parsed, config) {
     });
 }
 
-async function processMessage(pool, job, text, mediaRecord, voiceError = '', config = {}, aiPlan) {
-    const formVoice=aiPlan?.formRevision?aiPlan:undefined;
-    if(formVoice)aiPlan=undefined;
+async function processMessage(pool, job, text, mediaRecord, voiceError = '', config = {}, aiPlan, voicePlan) {
+    const formVoice=aiPlan?.formRevision?aiPlan:voicePlan?.kind==='story'?{unresolved:true}:undefined;
+    if(formVoice?.formRevision)aiPlan=undefined;
     return transaction(pool, async client => {
         // Lock the sender so two workers cannot edit one conversation concurrently.
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [job.sender]);
@@ -62,6 +63,12 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
         let reply;
         let claim;
         let aiSuggestionId,uploadedEvidenceNumber,interactionInput,taskInteraction,translate;
+        let staleVoice=false,viewSnapshot;
+        if(voicePlan) {
+            viewSnapshot=await voiceSnapshot(client,farmer,job,true);
+            staleVoice=voicePlan.snapshot!==viewSnapshot.key;
+            text=staleVoice?'':voicePlan.text || '';
+        }
         const selection=chatControls.selectedStep(String(text||''));
         text=selection?selection[2]:(chatControls.navigationAction(text,farmer?.language) || text);
         const userInput=String(text||'');
@@ -104,7 +111,7 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             await client.query('SAVEPOINT chat_action');
             try {
             if(linkFailure)throw linkFailure;
-            if(aiPlan && (aiPlan.caseId!==claim.id || aiPlan.version!==claim.version)) throw Object.assign(new Error('Case changed during AI processing'),{code:'AI_STALE_CONTEXT'});
+            if(!staleVoice && aiPlan && (aiPlan.caseId!==claim.id || aiPlan.version!==claim.version)) throw Object.assign(new Error('Case changed during AI processing'),{code:'AI_STALE_CONTEXT'});
             if(aiPlan?.result.command && !Object.keys(aiPlan.result.fields).length && !mediaRecord) {
                 text=aiPlan.result.command;value=normalizeInput(text);
             }
@@ -114,7 +121,8 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             const decision=String(text || '').trim().match(/^(ACCEPT AI|REJECT AI)(?:\s+([a-f0-9-]{36}))?[.!।]?$/iu);
             const open = cleanDictation(text).match(/^(?:open|खोलो)\s+(CLM-[A-F0-9]{8})$/iu);
             const helper=cleanDictation(text).match(/^HELPER\s+(CLM-[A-F0-9]{8})$/iu);
-            const context={farmer,claim,job,text,config,formVoice};
+            const context={farmer,claim,job,text,config,formVoice,voiceIntent:voicePlan?.kind,
+                voiceField:voicePlan?.kind==='field'?voicePlan.value:undefined};
             const continueClaim=/^continue claim$/iu.test(value);
             const skipWorkflow=staleSelection || helper || open || mediaRecord || chosenLanguage || decision || !farmer.intro_sent || farmer.onboarding_pending || !String(text || '').trim();
             let workflow={handled:false};
@@ -127,7 +135,19 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                 else if(guided.text){text=guided.text;value=normalizeInput(text);}
                 else if(guided.needsAI&&!aiPlan&&!job.ai_error_code)workflow={handled:true,reply:farmer.language==='en'?'That was not saved as a field. Please answer the current question, say EDIT, or MENU for help.':'इसे जानकारी के रूप में सुरक्षित नहीं किया गया। सवाल का जवाब दें या EDIT या MENU कहें।'};
             }
-            if(staleSelection && farmer.intro_sent && !farmer.onboarding_pending){
+            if(voicePlan && farmer.intro_sent && !farmer.onboarding_pending && (staleVoice || voicePlan.kind==='clarify')){
+                const menu=!staleVoice && voicePlan.menu?viewSnapshot.last?.payload?.interactive:undefined;
+                const step=menu?undefined:await claimForms.currentStep(client,{actor,claim,config});
+                reply=staleVoice?'The conversation moved to a different step. Please answer the current question.':
+                    voicePlan.privateInput?'Please repeat without private identification numbers, passwords or verification codes.':
+                    voicePlan.error?'Voice interpretation is temporarily unavailable. Please try again or use the buttons.':
+                    'I couldn’t match that voice note to the current step. Please try again or use the buttons.';
+                if(step)reply+='\n'+step.reply;
+                else if(!staleVoice && voicePlan.field)reply+='\n'+voicePlan.field;
+                taskInteraction=menu || step?.interactive;
+                interactionInput='MENU';
+                translate=true;
+            }else if(staleSelection && farmer.intro_sent && !farmer.onboarding_pending){
                 const step=await claimForms.currentStep(client,{actor,claim,config});
                 reply='That button belongs to an earlier step. Use the current options below.\n'+(step?.reply || '');
                 taskInteraction=step?.interactive;
@@ -327,7 +347,7 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             await client.query(`INSERT INTO audit_events(case_id,source_id,action,details) VALUES($1,$2,'message_processed',$3)
                 ON CONFLICT(source_id,action) DO NOTHING`, [claim.id, job.id, { step: claim.step, type: job.payload.type,
                 actor: job.sender, voiceProvider: job.payload.type === 'audio' ? 'sarvam' : undefined, voiceError: voiceError || undefined,
-                aiModel:(aiPlan || formVoice)?.result.modelUsed }]);
+                aiModel:voicePlan?.model || (aiPlan || formVoice)?.result?.modelUsed, voiceStage:voicePlan?.stage, voiceDecision:voicePlan?.kind, voiceAIError:voicePlan?.error }]);
         }
         let interactive,actionRevision;
         if(claim&&reply){
@@ -337,7 +357,9 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                 actionRevision=claimForms.revisionFor(current,await claimForms.getForm(client,current.id));
         }
         await client.query(`INSERT INTO outbox(source_id,recipient,body,language,speech_requested,payload,case_id) VALUES($1,$2,$3,$4,$5,$6,$7)
-            ON CONFLICT(source_id) DO NOTHING`, [job.id, job.sender, reply,farmer?.language || 'hi',config.speechOutputEnabled===true,{interactive,translate,actionRevision},claim?.id || null]);
+            ON CONFLICT(source_id) DO NOTHING`,             [job.id, job.sender, reply,farmer?.language || 'hi',config.speechOutputEnabled===true,{
+                interactive,translate,actionRevision,voiceView:/^languages(?: 2)?$/iu.test(interactionInput || userInput)?'languages':undefined,
+            },claim?.id || null]);
         await client.query("UPDATE inbox SET status='done',locked_at=NULL,error_code=NULL WHERE id=$1", [job.id]);
         if (voiceError) await client.query('UPDATE inbox SET voice_error_code=$2 WHERE id=$1', [job.id, voiceError]);
     });

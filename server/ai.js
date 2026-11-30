@@ -81,9 +81,12 @@ function validateResult(result, source, sources = [], attached = false, partialF
         }
         if(['lossDate','sowingDate'].includes(item.key)){
             const quote=require('./locale-values').digits(item.quote);
-            if(!/(?:19|20)\d{2}/u.test(quote)){warnings.push('Please clarify the exact calendar date, including the year. Relative dates are not inferred.');continue;}
-            const literal=quote.match(/\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4}/u)?.[0];
-            if(literal&&require('./conversation').normalizeDate(literal)!==item.value){warnings.push('The proposed date does not match the quoted date; please clarify.');continue;}
+            const literal=quote.match(/\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{4}/u)?.[0] || quote.replace(/^on\s+/iu,'');
+            const date=require('./forms/fields').parseDate(literal,item.key);
+            if(!date || date!==item.value){
+                warnings.push('Please confirm the exact calendar date including the year. It must match the quoted words.');
+                continue;
+            }
         }
         if(item.key==='damagePercent'){
             const quote=require('./locale-values').digits(item.quote);

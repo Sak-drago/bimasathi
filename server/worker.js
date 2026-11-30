@@ -8,7 +8,7 @@ const { deliverOutgoing } = require('./outgoing');
 const { processMessage } = require('./service');
 const { scheduleTasks, eligibility } = require('./followups');
 const { getCase } = require('./workspace');
-const { interpretVoice }=require('./claim-form');
+const { prepareVoice } = require('./whatsapp-voice');
 const claimVoiceTerms=['SBI General','ICICI Lombard','crop proof','crop photos','claim form','IFSC','KCC'];
 
 function startWorker(pool, config) {
@@ -47,17 +47,23 @@ function startWorker(pool, config) {
                             mediaRecord = { buffer:media.buffer, mimeType:media.mimeType };
                         }catch(error){if(/^MEDIA_(SIZE|FORMAT|HOST)$|^META_(400|401|403|404)$/.test(error.code || ''))job.media_error=error.code;else throw error;}
                     }
-                    let aiPlan;
+                    let aiPlan,voicePlan;
                     if(job.payload.type==='text'){
                         const {detectTextLanguage}=require('./languages');const detected=detectTextLanguage(text);
                         if(detected)await pool.query('UPDATE farmers SET language=$2,language_selected=true WHERE phone=$1 AND NOT language_selected',[job.sender,detected]);
                     }
                     if(!voiceError) {
-                        text=await interpretVoice(pool,config,job,text);
-                        try { aiPlan=await prepareIncomingAI(pool,config,job,text,mediaRecord); }
-                        catch(error) {job.ai_error_code=error.code || 'SARVAM_CHAT_UNAVAILABLE';console.error('AI assistant unavailable:',job.ai_error_code);}
+                        if(job.payload.type==='audio')voicePlan=await prepareVoice(pool,config,job,text);
+                        try {
+                            if(!voicePlan || voicePlan.kind==='story' || /^READ DOC\s/iu.test(voicePlan.text || ''))
+                                aiPlan=await prepareIncomingAI(pool,voicePlan?{...config,sarvamChatModel:'sarvam-105b'}:config,
+                                    job,voicePlan?.text || text,mediaRecord,voicePlan?.kind);
+                        } catch(error) {
+                            job.ai_error_code=error.code || 'SARVAM_CHAT_UNAVAILABLE';
+                            console.error('AI assistant unavailable:',job.ai_error_code);
+                        }
                     }
-                    await processMessage(pool, job, text, mediaRecord, voiceError, config, aiPlan);
+                    await processMessage(pool, job, text, mediaRecord, voiceError, config, aiPlan, voicePlan);
                 } catch (error) {
                     await failJob(pool, 'inbox', job, error.code || error.name);
                     console.error('Incoming job failed:', error.code || error.name);

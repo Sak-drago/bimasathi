@@ -28,7 +28,7 @@ const buttons = (prompt, items) => ({ kind:'buttons', prompt, buttons:items.map(
 const list = (prompt, items) => ({ kind:'list', prompt, button:prompt, rows:items.map(([id,title])=>({id,title})) });
 const menu = ['MENU','Main menu'];
 const next = ['CLAIM RESUME','Continue form'];
-const otherTasks=/^(?:READ DOC|REQUEST|APPROVE|DENY|REVOKE|NOTE|WITHDRAW|OPEN|HELPER|LANGUAGE|LANGUAGES|PORTAL|CAPTURE|HUMAN|PERMISSIONS|PREFERENCES|TASKS|SURVEY|PAYMENT|EVIDENCE|APPEAL|DOCUMENTS|PREPARATION PACK|MENU [23]|CLOSE|REOPEN|FEEDBACK|ACK|SUBMITTED|ACCEPT AI|REJECT AI)(?:\s|$)/iu;
+const otherTasks=/^(?:READ DOC|REQUEST|APPROVE|DENY|REVOKE|NOTE|WITHDRAW|OPEN|HELPER|LANGUAGE|LANGUAGES|PORTAL|CAPTURE|HUMAN|PERMISSIONS|PREFERENCES|QUICK REPORT|SIMPLER|TASKS|SURVEY|PAYMENT|EVIDENCE|APPEAL|DOCUMENTS|PREPARATION PACK|MENU [23]|CLOSE|REOPEN|FEEDBACK|ACK|SUBMITTED|ACCEPT AI|REJECT AI)(?:\s|$)/iu;
 const reviewPageSize = 8;
 const reply = (text, interactive) => ({ handled:true, reply:text, interactive, translate:true });
 const element = (value, fallback) => Object.hasOwn(commands,value) ? commands[value] : fallback;
@@ -152,6 +152,8 @@ const available = (form, includeUnansweredLocation = false) => {
 };
 const profileQuestions = form => available(form).filter(field=>field.profile || field.key==='mobile_number');
 const missingProfile = form => profileQuestions(form).find(field=>form.values[field.key]==null && !form.skipped.includes(field.key));
+const activeField = form => available(form).find(field=>field.key===form.editField) ||
+    (form.profileApproved?missingField(form):missingProfile(form));
 async function reviewProfile(client,claim,form,reason='') {
     form.profileReview ||= randomUUID();
     await save(client,claim,form);
@@ -298,7 +300,7 @@ async function download(client,actor,claim,form,config) {
     return reply(`Your ${companies[form.template]} claim form for ${claim.id} is ready. Open the private link and select Download PDF.\n${link}\nThe link expires in 30 minutes. Review and sign your draft before filing.`,buttons('Claim form ready',[['PREPARATION PACK','Preparation pack'],['CLAIM DOWNLOAD','Fresh PDF link'],menu]));
 }
 
-async function handleClaimForm(client, {farmer,claim,job,text,config,formVoice}) {
+async function handleClaimForm(client, {farmer,claim,job,text,config,formVoice,voiceField}) {
     const actor={kind:'farmer',id:job.sender};
     if (claim.farmer_phone!==actor.id) return;
     const source=cleanDictation(text);
@@ -404,12 +406,12 @@ async function handleClaimForm(client, {farmer,claim,job,text,config,formVoice})
     if(form.paused && explicit) {form.paused=false;await save(client,claim,form);}
     const missing=missingField(form);
     const last=available(form).find(f=>f.key===form.lastField);
-    const current=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missing:missingProfile(form));
+    const current=activeField(form);
     const evidence=await evidenceStatus(client,claim);
     if(!action && !form.editField && (current || !form.profileApproved)){
         const literal=formStory(source,farmer.language);
         const result=formVoice?.formRevision===revisionFor(claim,form)?formVoice.result:null;
-        const captured={...voiceCandidates(form,result),...literal};
+        const captured={...literal,...voiceCandidates(form,result)};
         if(Object.keys(captured).length){
             const accepted=available(form,true).filter(field=>Object.hasOwn(captured,field.key)&&form.values[field.key]==null);
             if(!accepted.length)return prompt(client,actor,claim,form,config,'Those details are already filled. Say edit field if you need a correction.');
@@ -419,13 +421,13 @@ async function handleClaimForm(client, {farmer,claim,job,text,config,formVoice})
                 form.profileApproved=false;
                 delete form.profileReview;
             }
-            if(accepted.some(field=>field.key===current.key))form.lastField=current.key;
+            if(accepted.some(field=>field.key===current?.key))form.lastField=current.key;
             await invalidate(client,claim,form);
             await save(client,claim,form);
             const readback=accepted.map(field=>`${field.label}: ${display(field,form.values[field.key])}`).join('\n');
             return prompt(client,actor,claim,form,config,`Added these details to your draft for review:\n${readback}`);
         }
-        if(job.payload?.type==='audio' && looksLikeFormStory(source,farmer.language))
+        if(formVoice || job.payload?.type==='audio' && looksLikeFormStory(source,farmer.language))
             return prompt(client,actor,claim,form,config,'I heard your note but could not safely match its details to the form. Answer the current question or repeat the loss details.');
     }
     if(action==='REPEAT') return prompt(client,actor,claim,form,config);
@@ -525,7 +527,9 @@ async function handleClaimForm(client, {farmer,claim,job,text,config,formVoice})
         if(action && action!=='ANSWER') return fieldMessage(form,current,'Continue with the question below.');
         const button=arg?.match(/^(\w+) (\w+)$/u);
         if(action==='ANSWER' && button?.[1]!==current.key) return fieldMessage(form,current,'That choice belongs to a previous question.');
-        const value=parseField(current,action==='ANSWER'?button[2]:text) ?? (current.options && numbered(text,current.options));
+        const value=action==='ANSWER' && voiceField!==undefined
+            ? parseField(current,voiceField)
+            : parseField(current,action==='ANSWER'?button[2]:text) ?? (current.options && numbered(text,current.options));
         if(value==null) return fieldMessage(form,current,'I could not use that answer. Please say or type it again.');
         form.values[current.key]=value;
         form.skipped=form.skipped.filter(key=>key!==current.key);
@@ -545,7 +549,7 @@ async function handleClaimForm(client, {farmer,claim,job,text,config,formVoice})
 async function prompt(client,actor,claim,form,config,reason='') {
     if(form.picking)return insurerMenu(true);
     if(form.editPage!=null)return editMenu(form,editableFields(form));
-    const field=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missingField(form):missingProfile(form));
+    const field=activeField(form);
     if(field)return fieldMessage(form,field,reason);
     if(!form.profileApproved)return reviewProfile(client,claim,form,reason);
     const evidence=await evidenceStatus(client,claim);
@@ -609,46 +613,36 @@ async function browserStep(client,{actor,claim,farmer,text,expected,config,respo
     return {...browserView(current,await getForm(client,claim.id),response,farmer.language),stale};
 }
 
-async function interpretVoice(pool,config,job,transcript) {
-    if(!config.aiEnabled || !config.sarvamKey || !transcript || transcript.length>250 || job.payload.type!=='audio')return transcript;
-    const farmer=(await pool.query('SELECT active_case_id,language FROM farmers WHERE phone=$1',[job.sender])).rows[0];
-    if(!farmer?.active_case_id)return transcript;
-    const form=await getForm(pool,job.caseId || farmer.active_case_id);
-    const navigation=require('./interactive').navigationAction(transcript,farmer.language);
-    if(navigation)return navigation;
-    const words=requestWords(transcript);
-    if(!form || form.paused || Object.hasOwn(commands,normalize(words)) || command(transcript) ||
-        profileConfirmation.test(words) || /^(?:CLAIM\s|main menu\b)/iu.test(words) ||
-        otherTasks.test(words) || looksLikeFormStory(transcript,farmer.language))return transcript;
-    const target=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missingField(form):missingProfile(form));
-    const options=target?.options;
-    const alreadyValid=target && (parseField(target,transcript)!=null || (options && numbered(transcript,options)));
-    if(alreadyValid || (!target && (proofChoice(transcript,farmer.language) || numbered(transcript,proofTypes))))return transcript;
-    const controls=[
-        {id:'CLAIM REPEAT',label:'Repeat the current question or review page'},
-        {id:'CLAIM BACK',label:'Back to the previous field or page'},
-        {id:'CLAIM EDIT',label:'Correct a saved field'},
-        ...(target ? (target.required?[]:[{id:`CLAIM SKIP ${target.key}`,label:'Skip optional question'}]) : [
-            {id:'CLAIM REVIEW',label:'Review claim details'},{id:'CLAIM NEXT',label:'Next review page'},
-            {id:'CLAIM DOWNLOAD',label:'Download claim form'},{id:'CLAIM PROOFS',label:'Show proof types'},
-            ...Object.entries(proofTypes).map(([id,label])=>({id:`CLAIM PROOF ${id}`,label:`Upload ${label}`}))]),
-        ...Object.entries(options || {}).map(([id,label])=>({id:`CLAIM ANSWER ${target.key} ${id}`,label})),
-    ];
-    const literalValue=target && !options && (target.type==='date'||target.type==='number'||target.type==='area'||target.key.endsWith('_hectare'));
-    if(literalValue)controls.push({id:'answer',kind:target.type==='date'?'input:date':target.type==='number'?'input:number':'input:text',label:target.label});
-    // Provider IDs are short, opaque, and translated back to the known choices.
-    const modelControls=controls.map((control,index)=>({id:control.id==='answer'?'answer':String(index),label:control.label,kind:control.kind || 'button'}));
-    try{
-        const result=await require('./ai').interpretControls(config,{text:transcript,lang:farmer.language,controls:modelControls,focusedId:literalValue?'answer':''});
-        if(result.action==='click' && /^\d+$/.test(result.id) && controls[Number(result.id)])return controls[Number(result.id)].id;
-        if(literalValue && result.action==='set' && result.id==='answer' && parseField(target,result.value)!=null) {
-            // Relative dates and isolated digits are not enough to authorize an
-            // inferred date. A four-digit year must actually have been spoken.
-            if(target.type==='date' && !/\b\d{4}\b/u.test(require('./locale-values').digits(transcript)))return transcript;
-            return result.value;
-        }
-    }catch{ /* The same question remains open when interpretation is unavailable. */ }
-    return transcript;
+async function formVoiceStep(client,claim,form) {
+    const controls=view=>view.interactive?.buttons || view.interactive?.rows || [];
+    if(!form)return claim.chat_state?.claimTemplatePrompt
+        ? {stage:'insurer selection',controls:controls(insurerMenu())} : undefined;
+    if(form.picking)return {stage:'switch insurer',controls:controls(insurerMenu(true))};
+    if(form.paused)return {stage:'paused claim form',controls:[{id:next[0],title:next[1]}]};
+    if(form.editPage!=null)return {stage:'choose a field to correct',controls:controls(editMenu(form,editableFields(form)))};
+    const field=activeField(form);
+    if(field)return {
+        stage:form.editField?'correcting one field':form.profileApproved?'claim details':'farmer details',
+        field,story:!form.editField,controls:controls(fieldMessage(form,field)),
+    };
+    if(!form.profileApproved)return {stage:'farmer details review',story:true,controls:[
+        ...(form.profileReview?[{id:'CLAIM PROFILE',title:'Explicitly confirm farmer details'}]:[]),
+        {id:'CLAIM EDIT',title:'Edit field'},
+    ]};
+    const evidence=await evidenceStatus(client,claim);
+    if(finished(claim,form,evidence))return {stage:'claim form ready',controls:[
+        {id:'CLAIM DOWNLOAD',title:'Download claim form'},{id:'PREPARATION PACK',title:'Generate claim pack'},
+        {id:'CLAIM EDIT',title:'Edit field'},
+    ]};
+    if(form.review?.hash===snapshot(claim,form,evidence)&&evidence.crop)return {
+        stage:'claim review',page:form.review.page+1,controls:controls(readback(claim,form,evidence,form.review.page))
+            .map(item=>item.id.startsWith('CLAIM CONFIRM ')?{...item,id:'CLAIM CONFIRM'}:item),
+    };
+    return {
+        stage:form.uploadPurpose?'waiting for proof attachment':'choose proof type',
+        proof:form.uploadPurpose?proofTypes[form.uploadPurpose]:undefined,
+        controls:controls(proofsMessage(evidence,'',form.uploadPurpose)),
+    };
 }
 
-module.exports={getForm,handleClaimForm,uploadContext,proofSaved,proofsMessage,proofTypes,templateChoice,start,interpretVoice,browserStep,revisionFor,currentStep};
+module.exports={getForm,handleClaimForm,uploadContext,proofSaved,proofsMessage,proofTypes,templateChoice,start,browserStep,revisionFor,currentStep,formVoiceStep,profileConfirmation};

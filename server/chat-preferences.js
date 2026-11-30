@@ -37,7 +37,7 @@ function preferenceMenu(prefs, prefix='') {
     return result(`${prefix?prefix+'\n':''}${lines.join('\n')}\nQuiet hours: ${formatHour(prefs.quietStart??20)} to ${formatHour(prefs.quietEnd??8)} India time. Say the preference name to change it.`,
         list('Preferences',[...Object.entries(options).map(([id,[,title]])=>({id:`PREF ${id}`,title})),{id:'QUIET',title:'Set quiet hours'},resume,mainMenu]));
 }
-async function handlePreferences(client,{farmer,claim,job,text}) {
+async function handlePreferences(client,{farmer,claim,job,text,voiceIntent}) {
     const value=cleanDictation(text);
     const readingQuiet=claim.chat_state?.setting==='quiet';
     const menu=/^(?:preferences|privacy and notifications|settings|सेटिंग्स|पसंद)$/iu.test(value);
@@ -66,6 +66,10 @@ async function handlePreferences(client,{farmer,claim,job,text}) {
         const [key,label]=option[1], enabled=toggle[2].toLowerCase()==='on';
         const updated=await ws.apply(client,actor,claim,'preferences',{[key]:enabled});
         return preferenceMenu(updated.preferences,`${label} ${enabled?'turned on':'turned off'}.`);
+    }
+    if(readingQuiet && ['choose','detail'].includes(voiceIntent) && !quiet && !/^quiet\s+/iu.test(value)){
+        await clear();
+        return;
     }
     if(quiet || readingQuiet || /^quiet\s+/iu.test(value)) {
         const hours=parseQuiet(value);
