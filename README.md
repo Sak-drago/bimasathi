@@ -1,5 +1,32 @@
 # BimaSathi — WhatsApp and assisted-service workspace
 
+## Run it (judges)
+
+No keys, no `.env` file and no setup needed. You only need Docker.
+
+```sh
+docker compose up
+```
+
+1. Wait for `BimaSathi listening on port 3000; database ready.` (the first build takes a few minutes).
+2. Open **http://localhost:3000**. Pick a language, then sign in to the operator workspace: leave **Email blank**, password **`bimasathi-demo-operator`** (also shown on the login page).
+3. Five labelled sample farmers are already in the case queue. The **Voice desk** (`/desk.html`) is in the left menu.
+4. Stop with `Ctrl+C`; `docker compose down -v` also deletes the demo database.
+
+Port 3000 busy? Run `HOST_PORT=3100 docker compose up` and open http://localhost:3100.
+
+Features that need a key show a yellow "key not set" box in the workspace and voice desk, and their API answers `503` with `"code": "KEY_NOT_SET"`. Everything else works without keys.
+
+| Feature | Keys (copy `.env.example` to `.env`) |
+| --- | --- |
+| Voice input (speech to text) | `SARVAM_API_KEY`, `VOICE_ENABLED=true` |
+| Spoken replies (text to speech) | `SARVAM_API_KEY`, `SPEECH_OUTPUT_ENABLED=true` |
+| AI understanding and translation | `SARVAM_API_KEY`, `AI_ENABLED=true` |
+| WhatsApp bot (receive and send) | `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `WHATSAPP_SEND_ENABLED=true` |
+| Your own operator password | `OPERATOR_PASSWORD` (turns demo mode off) |
+
+The app uses no AWS, Twilio, Gemini or OpenAI keys.
+
 The active runtime is a self-hosted Node.js application, PostgreSQL database and private evidence storage deployed with Docker. WhatsApp and the website share cases, reviewed fields, documents, tasks, consent and audit history. No AWS runtime or managed database is used. Speech uses Sarvam Saaras v4 and Bulbul v4 Flash; AI assistance uses Sarvam-105B with source-linked, unconfirmed suggestions. Document text extraction/OCR runs locally.
 
 The home page opens the operator case workspace. Its navigation includes the voice desk at `/desk.html`. Farmers start claims through WhatsApp and can open private case, capture and document links from the bot. [Sak-drago/bimasathi repository](https://github.com/Sak-drago/bimasathi)

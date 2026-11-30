@@ -13,6 +13,7 @@ const { installPublicWorkspace, installWorkspaceApi, requireRole } = require('./
 const { installIntelligenceApi, installWelcomeVoice } = require('./intelligence-api');
 const { installFarmerVoice } = require('./farmer-voice');
 const { installVoiceDesk } = require('./voice-desk');
+const { integrationStatus } = require('./integrations');
 
 function createApp(pool, config) {
     const app = express();
@@ -34,9 +35,11 @@ function createApp(pool, config) {
         demoPassword: config.demoMode ? config.operatorPassword : undefined,
         keys: { sarvam: Boolean(config.sarvamKey), whatsapp: Boolean(config.metaToken && config.phoneId) },
         serverVoice: Boolean(config.sarvamKey && config.speechOutputEnabled),
+        integrations: integrationStatus(config),
     }));
     app.get(['/index.html', '/chat.html', '/claim.html', '/camera.html'], (req, res) => res.redirect('/'));
     app.get('/webhook/whatsapp', (req, res) => {
+        if (!config.verifyToken) return res.status(503).json({ error: 'WhatsApp is off: key not set (META_VERIFY_TOKEN).', code: 'KEY_NOT_SET' });
         if (config.verifyToken && req.query['hub.mode'] === 'subscribe'
             && req.query['hub.verify_token'] === config.verifyToken && typeof req.query['hub.challenge'] === 'string') {
             return res.type('text/plain').send(req.query['hub.challenge']);
@@ -44,7 +47,7 @@ function createApp(pool, config) {
         res.status(403).send('Forbidden');
     });
     app.post('/webhook/whatsapp', express.raw({ type: 'application/json', limit: '3mb' }), async (req, res) => {
-        if (!config.appSecret || !config.phoneId) return res.status(503).send('WhatsApp configuration incomplete');
+        if (!config.appSecret || !config.phoneId) return res.status(503).json({ error: 'WhatsApp is off: key not set (META_APP_SECRET, META_PHONE_NUMBER_ID).', code: 'KEY_NOT_SET' });
         if (!Buffer.isBuffer(req.body) || !validSignature(req.get('x-hub-signature-256'), req.body, config.appSecret)) {
             return res.status(403).send('Forbidden');
         }
@@ -91,7 +94,7 @@ function createApp(pool, config) {
     app.use(express.static(path.join(__dirname, 'public'), { index: 'operator.html' }));
     app.use((error, req, res, next) => {
         console.error('HTTP request failed:', error.code || error.name);
-        if (!res.headersSent) res.status(error.status || 500).json({ error: error.public ? error.message : 'Request could not be completed.' });
+        if (!res.headersSent) res.status(error.status || 500).json({ error: error.public ? error.message : 'Request could not be completed.', ...(error.public && error.code ? { code: error.code } : {}) });
     });
     return app;
 }

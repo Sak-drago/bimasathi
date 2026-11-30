@@ -205,7 +205,7 @@
         if(window.BimaSathiI18n){await window.BimaSathiI18n.ready;if(preferred&&!window.BimaSathiI18n.hasPreference)await window.BimaSathiI18n.setLanguage(preferred,{persist:false,userSelected:false});lang=window.BimaSathiI18n.language;}else if(languages.some(l=>l.id===preferred))lang=preferred;
         el('voice-language').replaceChildren(...languages.map(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.name;o.dataset.i18nRaw='true';return o;}));el('voice-language').value=lang;
         el('voice-record').disabled=!c.transcription;el('voice-read').disabled=!c.speechOutput;
-        for(const button of document.querySelectorAll('.voice-pending')){button.disabled=!c.transcription;button.title='Speak / बोलें';button.setAttribute('aria-label','Speak / बोलें');if(!button.dataset.voiceWired){button.dataset.voiceWired='true';button.addEventListener('click',()=>toggleRecording().catch(error=>status(error.message)));}}
+        for(const button of document.querySelectorAll('.voice-pending')){button.disabled=!c.transcription;const label=c.transcription?'Speak / बोलें':'Voice input off: key not set (SARVAM_API_KEY)';button.title=label;button.setAttribute('aria-label',label);if(!button.dataset.voiceWired){button.dataset.voiceWired='true';button.addEventListener('click',()=>toggleRecording().catch(error=>status(error.message)));}}
     }
     window.BimaSathiVoice={init,speak,execute,get language(){return lang;},set language(value){if(languages.some(l=>l.id===value)){lang=value;el('voice-language').value=value;}}};
     window.addEventListener('bimasathi:ready',event=>init('/api/voice',event.detail?.language).catch(()=>{}));

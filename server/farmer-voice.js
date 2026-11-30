@@ -29,7 +29,7 @@ function installFarmerVoice(app, config, { synthesize = speech.synthesize, trans
         return true;
     }
     app.post('/api/farmer-voice', express.json({ limit: '8kb' }), async (req, res) => {
-        if (!available()) return res.status(503).json({ error: 'VOICE_KEY_NOT_SET' });
+        if (!available()) return res.status(503).json({ error: 'VOICE_KEY_NOT_SET', code: 'KEY_NOT_SET', message: 'Spoken replies are off: key not set (SARVAM_API_KEY, SPEECH_OUTPUT_ENABLED=true).' });
         const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
         const lang = req.body?.language;
         if (!text || text.length > MAX_CHARS || !LANGS.has(lang)) return res.status(400).json({ error: 'BAD_REQUEST' });
@@ -45,7 +45,7 @@ function installFarmerVoice(app, config, { synthesize = speech.synthesize, trans
         res.set('Cache-Control', 'no-store').type('audio/mpeg').send(audio);
     });
     app.post('/api/farmer-transcribe', express.raw({type:()=>true,limit:'25mb'}), async(req,res)=>{
-        if(!config.sarvamKey || !config.voiceEnabled)return res.status(503).json({error:'VOICE_KEY_NOT_SET'});
+        if(!config.sarvamKey || !config.voiceEnabled)return res.status(503).json({error:'VOICE_KEY_NOT_SET',code:'KEY_NOT_SET',message:'Voice input is off: key not set (SARVAM_API_KEY, VOICE_ENABLED=true).'});
         if(!allowed(req.voiceVisitor))return res.status(429).json({error:'TOO_MANY'});
         try { let detected;const text=await transcribe({...config,autoDetectVoiceLanguage:true,onVoiceLanguage:id=>{detected=id;}},req.body,'hi');res.json({text,language:detected || null}); }
         catch(error){res.status(422).json({error:speech.voiceFailureReply(error.code,'en')});}

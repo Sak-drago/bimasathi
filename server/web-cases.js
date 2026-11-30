@@ -105,7 +105,8 @@ function installWebCases(app,pool,config,{validate}) {
     app.post('/api/chat/claim-localize',async(req,res)=>{
         const actor=await browserActor(pool,req);
         const selected=language(req.body.language);
-        if(!selected || !config.aiEnabled || !config.sarvamKey)throw fail('Prompt translation is unavailable.',503);
+        if(!selected)throw fail('Choose a supported language.');
+        if(!config.aiEnabled || !config.sarvamKey)throw require('./integrations').keyNotSet('Prompt translation',['SARVAM_API_KEY','AI_ENABLED=true']);
         const text=require('./validation').text(req.body.text,'Claim prompt',6000);
         const translated=await limited(actorId(actor),()=>require('./ai').localizeClaimPrompt(config,text,selected.id));
         res.set('Cache-Control','private, no-store').json({text:translated});
