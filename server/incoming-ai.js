@@ -1,5 +1,5 @@
 'use strict';
-const { assist } = require('./ai');
+const { assist, extractSpokenClaim } = require('./ai');
 const flow = require('./ai-workflows');
 const { command, normalizeInput } = require('./commands');
 const { isStart } = require('./conversation');
@@ -60,8 +60,9 @@ async function prepareIncomingAI(pool, config, job, text, media) {
         }
     }
     const source = media ? (job.payload.media?.caption || 'Read the visible policy, notice or image. Explain what can be established, quote visible passages and propose only explicitly supported details. Do not assess eligibility, authenticity or damage percentage.') : String(text);
-    const context=formVoice?{surface:'Farmer voice note in an insurer claim form',template:form.template}:c.context;
-    const result = await assist(config, { text: source, lang: c.claim.language, context, sources:formVoice?[]:c.sources, attachment });
+    const result=formVoice
+        ?await extractSpokenClaim(config,{text:source,lang:farmer.language,template:form.template})
+        :await assist(config,{text:source,lang:c.claim.language,context:c.context,sources:c.sources,attachment});
     const plan = { result, caseId: c.claim.id, version: c.claim.version, text: source, evidenceId, formRevision };
     await pool.query('UPDATE inbox SET ai_plan=$2 WHERE id=$1', [job.id, plan]);
     return plan;

@@ -32,7 +32,7 @@ function guidedInput(text,claim,lang='hi'){
 }
 function formStory(text,lang){
     const value=String(text || '').trim();
-    if(!/(?:\b(?:damage[d]?|destroyed|crop loss|loss date|hailstorm|hail)\b|नुकसान|बर्बाद|ओलावृष्टि)/iu.test(value) ||
+    if(!/(?:\b(?:damage[d]?|destroyed|flattened|flooded|crop loss|loss date|hailstorm|hail)\b|नुकसान|बर्बाद|ओलावृष्टि)/iu.test(value) ||
         U.tokens(value).length<8 || /[?？]|\b(?:not|never|either|or|maybe|instead)\b|नहीं|या तो/iu.test(value))return null;
     const {parseDate,parseField}=require('./forms/fields');
     const named=value.match(/(?:^|[.!।]\s*)(?:my name is|मेरा नाम)\s+([^,.!।;]*?)(?=\s+(?:and|on)\b|[,!.।;]|$)/iu)?.[1];
@@ -51,7 +51,7 @@ function formStory(text,lang){
     const land_state=loss.match(/\bdistrict\s*,\s*([\p{L}\p{M}][\p{L}\p{M} '-]{0,42})(?=[.!।;]|$)/iu)?.[1];
     const cropMatches=Object.keys(lex.crops).filter(key=>U.parse(loss,{lex:{...lex,crops:{[key]:lex.crops[key]}},lang}).crop);
     const crop_name=cropMatches.length===1?found.crop:null;
-    const loss_event_summary=/\b(?:damaged|destroyed|loss)\b|नुकसान|बर्बाद/iu.test(loss)?parseField({key:'loss_event_summary',type:'text'},loss):null;
+    const loss_event_summary=/\b(?:damaged|destroyed|flattened|flooded|loss)\b|नुकसान|बर्बाद/iu.test(loss)?parseField({key:'loss_event_summary',type:'text'},loss):null;
     const values={farmer_name,crop_name,loss_date,affected_area:area,village,land_village:village,land_district,land_state,loss_event_summary};
     if(found.cause==='hail'||found.cause==='flood')values.loss_cause_primary=found.cause==='hail'?'hailstorm':'inundation';
     if([farmer_name,crop_name,loss_date,area,village].filter(Boolean).length<2)return null;

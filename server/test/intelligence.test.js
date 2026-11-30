@@ -7,7 +7,7 @@ const {wave,pcm}=(()=>{
 })();
 const speech=require('../speech');
 const {wavDuration}=require('../voice');
-const {assist,generate,validateResult,localize,interpretControls}=require('../ai');
+const {assist,extractSpokenClaim,generate,validateResult,localize,interpretControls}=require('../ai');
 const {needsAI}=require('../incoming-ai');
 const {uploadAudio}=require('../meta');
 const enabled={voiceEnabled:true,speechOutputEnabled:true,aiEnabled:true,sarvamKey:'synthetic-sarvam-key',sarvamChatModel:'sarvam-105b'};
@@ -69,6 +69,15 @@ test('translation keeps numeric facts and controls are strictly selected from vi
     await assert.rejects(localize(enabled,'क्षेत्र १.५ एकड़','bn',async()=>sarvam({text:'এলাকা ১৫ একর'})),{code:'AI_TRANSLATION_FACT_MISMATCH'});
     await assert.rejects(interpretControls(enabled,{text:'open evidence',lang:'en',controls:[{id:'c1',label:'Evidence',kind:'button'}]},async()=>sarvam({action:'click',id:'not-offered',value:''})),{code:'AI_INVALID_RESPONSE'});
     assert.equal(needsAI('ACCEPT AI'),false);assert.equal(needsAI('STATE Karnataka'),false);assert.equal(needsAI('Please explain the notice I received.'),true);
+});
+test('voice form extraction keeps good quoted fields when another candidate is malformed',async()=>{
+    const captured=await extractSpokenClaim(enabled,{text:'A storm affected 2 acres of wheat.',lang:'en'},async()=>{
+        return sarvam({...result([{key:'crop',value:'wheat',quote:'wheat'},{key:'area',value:'2 acres',quote:'2 acres'},
+            {key:'village',value:'Rampur',quote:''},{key:'confirmedAt',value:'yes',quote:'storm'}]),command:'FORM'});
+    });
+    assert.deepEqual(captured.fields,{crop:'wheat',area:{value:2,unit:'acres'}});
+    assert.equal(captured.command,'');
+    assert.equal(captured.modelUsed,'sarvam-105b');
 });
 test('missing credentials, exhausted credits and model errors never fall back to another provider',async()=>{
     let calls=0;const request=async url=>{calls++;assert.equal(url,'https://api.sarvam.ai/v1/chat/completions');return new Response('private provider body',{status:402});};

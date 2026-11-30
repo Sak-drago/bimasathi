@@ -160,7 +160,7 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.match((await chat('photos and proof')).body,/unlock the proof step/);
     const case1=selected.case_id;
     const firstClaim=await require('../workspace').getCase(pool,case1);
-    const naturalStory='The wheat on my farmland was flattened by a storm. The field is in Rampur.';
+    const naturalStory='The wheat on my farmland was laid flat by a storm. The field is in Rampur.';
     assert.equal(require('../guided-input').formStory(naturalStory,'en'),null);
     const proposed=await chat(naturalStory,'audio',null,sender,{
         caseId:case1,version:firstClaim.version,formRevision:revisionFor(firstClaim,await getForm(pool,case1)),

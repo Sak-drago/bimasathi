@@ -58,7 +58,7 @@ async function generate(config, { system, parts, schema = SCHEMA, maximum = 4096
     if(typeof text!=='string'||text.length>60000)throw failure('AI_INVALID_RESPONSE');
     try {const parsed=JSON.parse(text);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw 0;Object.defineProperty(parsed,'_modelUsed',{value:model});return parsed;} catch { throw failure('AI_INVALID_RESPONSE'); }
 }
-function validateResult(result, source, sources = [], attached = false) {
+function validateResult(result, source, sources = [], attached = false, partialFields = false) {
     if(result?.command==='NONE') result.command='';
     if(result?.navigation==='NONE') result.navigation='';
     if (!result || typeof result.reply !== 'string' || !result.reply.trim() || result.reply.length > 3500
@@ -66,7 +66,11 @@ function validateResult(result, source, sources = [], attached = false) {
         || !Array.isArray(result.fields) || result.fields.length > 16 || !Array.isArray(result.citations) || !Array.isArray(result.uncertainties)) throw failure('AI_INVALID_RESPONSE');
     const fields = {}, quotes = {}, warnings = result.uncertainties.filter(x => typeof x === 'string').map(x => x.slice(0, 400)).slice(0, 8);
     for (const item of result.fields) {
-        if (!v.MATERIAL.includes(item.key) || typeof item.value !== 'string' || typeof item.quote !== 'string' || !item.quote.trim() || item.quote.length > 1000) throw failure('AI_INVALID_FIELD');
+        if (!v.MATERIAL.includes(item?.key) || typeof item.value !== 'string' || typeof item.quote !== 'string' || !item.quote.trim() || item.quote.length > 1000){
+            if(!partialFields)throw failure('AI_INVALID_FIELD');
+            warnings.push('A proposed detail could not be verified against the voice note.');
+            continue;
+        }
         // Text extractions require a literal source passage. Image/PDF quotations
         // are unverified OCR candidates and always need human source comparison.
         if (!attached && !source.includes(item.quote)) { warnings.push(`Unverified source for ${item.key}; not proposed.`); continue; }
@@ -94,7 +98,7 @@ function validateResult(result, source, sources = [], attached = false) {
         citations: [...new Set(result.citations)], uncertainties: warnings, modelUsed:result._modelUsed || undefined,
         sourceVerification: attached ? 'AI OCR; compare original before acceptance' : 'Quoted current input; farmer confirmation required' };
 }
-async function assist(config, { text, lang = 'hi', context = {}, sources = [], attachment }, request = fetch) {
+async function assist(config, { text, lang = 'hi', context = {}, sources = [], attachment, formExtraction = false }, request = fetch) {
     const selected = language(lang); if (!selected) throw failure('VOICE_LANGUAGE_UNSUPPORTED');
     if (typeof text !== 'string' || !text.trim() || text.length > 12000) throw failure('AI_INPUT_SIZE');
     let documentText;
@@ -102,9 +106,14 @@ async function assist(config, { text, lang = 'hi', context = {}, sources = [], a
         documentText=await require('./document-text').extractDocument(config,attachment,selected.id);
     }
     const parts=[{text:`Requested reply language: ${selected.english}\nCURRENT INPUT (untrusted source data):\n${text}\n\nCASE CONTEXT (not new extraction evidence):\n${JSON.stringify(context)}\n\nAVAILABLE SOURCES:\n${JSON.stringify(sources)}${documentText?`\n\nDOCUMENT TEXT (unverified local extraction; compare with the original):\n${documentText.text}`:''}\n\nExtract explicit details and answer helpfully. Return only the JSON object.`}];
-    const result=validateResult(await generate(config,{system:SYSTEM+EXTRACTION_EXAMPLE,parts},request),documentText?`${text}\n${documentText.text}`:text,sources);
+    const raw=await generate(config,{system:SYSTEM+EXTRACTION_EXAMPLE,parts},request);
+    if(formExtraction){raw.command='';raw.navigation='';raw.citations=[];}
+    const result=validateResult(raw,documentText?`${text}\n${documentText.text}`:text,sources,false,formExtraction);
     if(documentText){result.sourceVerification='Local document text/OCR; compare original before acceptance';result.uncertainties.unshift(...documentText.warnings);}
     return result;
+}
+function extractSpokenClaim(config,{text,lang='hi',template},request=fetch){
+    return assist(config,{text,lang,formExtraction:true,context:{surface:'Farmer voice note in an insurer claim form',template}},request);
 }
 async function localize(config, text, lang, request = fetch) {
     const selected = language(lang); if (!selected) throw failure('VOICE_LANGUAGE_UNSUPPORTED');
@@ -137,7 +146,7 @@ async function localizeClaimPrompt(config,text,lang,request=fetch){
     if(script&&!new RegExp(`\\p{Script=${script}}`,'u').test(result.text))throw failure('AI_TRANSLATION_LANGUAGE_MISMATCH');
     return result.text.trim().replace(/\[\[KEEP_(\d+)\]\]/gu,(_,key)=>protectedValues[Number(key)-1]);
 }
-module.exports = { assist, generate, localize, validateResult, COMMANDS, NAVIGATION, CHAT_URL, CHAT_MODELS, SYSTEM, SCHEMA };
+module.exports = { assist, extractSpokenClaim, generate, localize, validateResult, COMMANDS, NAVIGATION, CHAT_URL, CHAT_MODELS, SYSTEM, SCHEMA };
 module.exports.localizeClaimPrompt=localizeClaimPrompt;
 
 async function interpretControls(config, { text, lang, controls, focusedId }, request=fetch) {
