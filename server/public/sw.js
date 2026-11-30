@@ -1,10 +1,11 @@
 'use strict';
 // Cache public application files only. Farmer cases, tokens, API responses and uploads never enter this cache.
-const VERSION='bimasathi-shell-operator-v1';
+const VERSION='bimasathi-shell-operator-v2';
 const FILES=[
  '/','/operator.html','/desk.html','/workspace.css','/desk.css','/ui-icons.css','/ui-icons.svg',
  '/language-state.js','/lang.js','/flow-copy.js','/desk-copy.js','/understand.js','/server-voice.js',
  '/i18n.js','/voice-ui.js','/welcome-ui.js','/workspace-ui.js','/demo-hint.js','/desk.js','/logo.svg','/favicon.svg',
+ '/smart-camera.js','/smart-camera.css',
 ];
 self.addEventListener('install',event=>event.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('bimasathi-shell-')&&k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

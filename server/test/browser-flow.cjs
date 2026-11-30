@@ -45,6 +45,22 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
    r.json({id:q.query.requestId});});
  app.post('/api/farmer-transcribe',express.raw({type:()=>true}),(q,r)=>r.json({text:state.transcript,language:'ta'}));
  app.get('/api/desk/reports',(q,r)=>r.json({reports:[]}));
+ const operator={kind:'operator',id:'qa',name:'QA operator',role:'operator'};
+ const claim={id:caseId,fields:{farmerName:'Sample Farmer'},status:'Draft',updated_at:new Date().toISOString()};
+ const cameraUploads=[];
+ let failCloseUpload=true;
+ app.get('/api/me',(q,r)=>r.json({actor:operator}));
+ app.get('/api/cases',(q,r)=>r.json({cases:[claim]}));
+ app.get('/api/cases/'+caseId,(q,r)=>r.json({claim,evidence:[],events:[],tasks:[],flags:[],summary:{},consents:[
+  {kind:'operator',state:'approved',expires_at:new Date(Date.now()+60000).toISOString(),scopes:['read','evidence']},
+ ]}));
+ app.get('/api/voice/capabilities',(q,r)=>r.json({transcription:true,speechOutput:true,languages:require('../languages').LANGUAGES}));
+ app.post('/api/voice/localize',(q,r)=>r.json({text:q.body.text}));
+ app.post('/api/cases/'+caseId+'/evidence',express.raw({type:()=>true}),(q,r)=>{
+  cameraUploads.push({query:q.query,body:q.body});
+  if(q.query.view==='close'&&failCloseUpload){failCloseUpload=false;return r.status(503).json({error:'Synthetic interruption'});}
+  r.status(201).json({id:q.query.requestId});
+ });
  // Retired pages stay available here to exercise legacy draft and upload recovery.
  app.use(express.static(path.join(__dirname,'fixtures/legacy-browser')));
  app.use(express.static(path.join(__dirname,'../public')));
@@ -206,6 +222,55 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Claim workspace fits a narrow screen');
   if(process.env.CLAIM_QA_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CLAIM_QA_SCREENSHOTS,'claim-mobile.png'),fullPage:true});
   console.log('PASS browser: home opens insurer flow, supporting files unlock review, and confirmation reveals the PDF on mobile');
+  await page.evaluate(()=>{localStorage.setItem('bimasathi-language','en');sessionStorage.setItem('bimasathi-welcomed','true');});
+  await page.goto(base+'/operator.html');
+  await page.locator('[data-action=tab][data-id=evidence]').click();
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{
+      const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
+      const ctx=canvas.getContext('2d');
+      for(let y=0;y<480;y+=16)for(let x=0;x<640;x+=16){
+        ctx.fillStyle=((x+y)/16)%2?'#888':'#ccc';ctx.fillRect(x,y,16,16);
+      }
+      const stream=canvas.captureStream(10);
+      window.qaCameraTrack=stream.getVideoTracks()[0];
+      window.qaCameraTimer=setInterval(()=>window.qaCameraTrack.requestFrame(),100);
+      return stream;
+    }}});
+  });
+  await page.evaluate(()=>window.BimaSathiVoice.execute('Open guided camera'));
+  const camera=page.locator('dialog.sc-review');
+  await camera.locator('.sc-accept').waitFor({state:'visible'});
+  assert.match(await camera.locator('.sc-head strong').innerText(),/Whole field/);
+  await page.evaluate(()=>window.BimaSathiVoice.execute('Keep photo'));
+  await camera.locator('.sc-accept').waitFor({state:'visible'});
+  await camera.locator('.sc-accept').click();
+  await camera.waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>{clearInterval(window.qaCameraTimer);return window.qaCameraTrack.readyState;}),'ended');
+  assert.equal(await page.locator('.guided-previews img').count(),2);
+  assert.equal(cameraUploads.length,0,'Reviewed photos still require an explicit upload');
+  await page.locator('#camera-upload').click();
+  await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Remaining photos'));
+  assert.equal(await page.locator('.guided-previews img').count(),1);
+  await page.locator('#camera-upload').click();
+  await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Photos saved'));
+  assert.deepEqual(cameraUploads.map(u=>u.query.view),['wide','close','close']);
+  assert.equal(cameraUploads[1].query.requestId,cameraUploads[2].query.requestId);
+  assert.ok(cameraUploads.every(u=>u.query.camera==='true'&&u.query.capturedAt&&u.body.length));
+  assert.ok(await page.evaluate(()=>document.querySelector('.voice-dock').parentElement===document.body));
+  await page.evaluate(()=>Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{throw new Error('Permission denied');}}}));
+  await page.locator('#camera-views').selectOption('boundary');
+  await page.locator('[data-action=camera-start]').click();
+  await camera.locator('.sc-err').waitFor({state:'visible'});
+  const image=await require('sharp')({create:{width:640,height:480,channels:3,background:'#777'}}).png().toBuffer();
+  await camera.locator('input[type=file]').setInputFiles({name:'field.png',mimeType:'image/png',buffer:image});
+  await camera.locator('.sc-accept').click();
+  await Promise.all([page.waitForResponse(r=>r.url().includes('/evidence?')&&r.status()===201),page.locator('#camera-upload').click()]);
+  assert.equal(cameraUploads.at(-1).query.view,'boundary');
+  assert.equal(cameraUploads.at(-1).query.capturedAt,undefined);
+  assert.equal(cameraUploads.at(-1).query.camera,undefined);
+  assert.deepEqual(cameraUploads.at(-1).body,image);
+  console.log('PASS browser: guided camera auto-capture, spoken review, retry, denied-camera fallback and original gallery bytes');
   assert.deepEqual(errors,[]);console.log('PASS browser: private navigation, ambiguous-control choice, sensitive read-aloud filtering and cancellation during translation');
   console.log('PASS browser: folded voice helper, no unprompted pop-up speech, clean opt-in reading, one voice for rapid pop-ups, in-place values, ordered gapless pieces, picked language kept');
   await context.close();

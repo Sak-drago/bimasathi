@@ -1,7 +1,7 @@
 'use strict';
 const express=require('express');
 const path=require('node:path');
-const {randomUUID}=require('node:crypto');
+const {randomUUID,createHash}=require('node:crypto');
 const {transaction}=require('./db');
 const ws=require('./workspace');
 const {authorize,actorId,newOperator,resolveToken}=require('./access');
@@ -92,7 +92,26 @@ function installWorkspaceApi(app,pool,config) {
     })));
     app.post('/api/cases/:id/evidence',express.raw({type:()=>true,limit:'25mb'}),async(req,res)=>res.status(201).json(await transaction(pool,async client=>{
         const claim=await ws.getCase(client,req.params.id,true);
-        return saveEvidence(client,config,claim,req.actor,req.body,req.get('content-type')?.split(';')[0],{filename:req.query.filename,view:req.query.view,purpose:req.query.purpose,capturedAt:req.query.capturedAt});
+        const mime=req.get('content-type')?.split(';')[0];
+        const metadata={filename:req.query.filename,view:req.query.view,purpose:req.query.purpose,
+            capturedAt:req.query.capturedAt,deviceCapture:req.query.camera==='true'};
+        const {requestId}=req.query;
+        if(requestId===undefined)return saveEvidence(client,config,claim,req.actor,req.body,mime,metadata);
+        if(typeof requestId!=='string'||!/^\p{ASCII_Hex_Digit}{8}(?:-\p{ASCII_Hex_Digit}{4}){3}-\p{ASCII_Hex_Digit}{12}$/u.test(requestId)||!Buffer.isBuffer(req.body))
+            throw v.fail('A valid upload request and file are required.');
+        await authorize(client,req.actor,claim,'evidence');
+        if(metadata.purpose==='identity'&&!(req.actor.kind==='farmer'&&req.actor.id===claim.farmer_phone))
+            await authorize(client,req.actor,claim,'identity');
+        const fingerprint=createHash('sha256').update(JSON.stringify([mime,metadata])).update(req.body).digest('hex');
+        const old=(await client.query('SELECT * FROM web_evidence_requests WHERE request_id=$1',[requestId])).rows[0];
+        if(old){
+            if(old.case_id!==claim.id||old.payload_hash!==fingerprint)throw v.fail('This upload changed. Choose the photo again.',409);
+            return {id:old.evidence_id,replayed:true};
+        }
+        const saved=await saveEvidence(client,config,claim,req.actor,req.body,mime,metadata);
+        await client.query('INSERT INTO web_evidence_requests(request_id,case_id,evidence_id,payload_hash) VALUES($1,$2,$3,$4)',
+            [requestId,claim.id,saved.id,fingerprint]);
+        return saved;
     })));
     app.get('/api/evidence/:id',async(req,res)=>{
         const record=(await pool.query('SELECT * FROM evidence WHERE id=$1',[req.params.id])).rows[0];if(!record) throw v.fail('Evidence not found.',404);

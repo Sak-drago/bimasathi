@@ -1,5 +1,5 @@
 'use strict';
-// Smart camera pop-up. Usage:
+// Guided field photography. Usage:
 //   const photos = await SmartCamera.capture({ shots: ['wide','close'], t, say });
 // Returns [{kind, blob, url, at, place, origin}] or null if the farmer closed it.
 // It checks light, glare, sharpness, shake and tilt ~4x a second, speaks ONE fix at a time,
@@ -13,10 +13,10 @@
 
   function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; }
 
-  function capture({ shots, t, say }) {
+  function capture({ shots, t, say, review = false }) {
     return new Promise(resolve => {
-      // ---------- build the pop-up ----------
-      const box = el('div', 'sc'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', t('photoBtn'));
+      const box = el(review ? 'dialog' : 'div', review ? 'sc sc-review' : 'sc');
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', t('photoBtn'));
       const vf = el('div', 'sc-view');
       const video = el('video'); video.autoplay = true; video.playsInline = true; video.muted = true; video.setAttribute('aria-hidden', 'true');
       const frozen = el('img'); frozen.alt = ''; frozen.hidden = true;
@@ -32,17 +32,21 @@
       const torch = el('button', 'sc-soft', t('torch')); torch.type = 'button'; torch.hidden = true;
       const shutter = el('button', 'sc-shutter'); shutter.type = 'button'; shutter.setAttribute('aria-label', t('capture'));
       const retake = el('button', 'sc-soft', t('retake')); retake.type = 'button'; retake.hidden = true;
+      const accept = el('button', 'sc-soft sc-accept', t('keepPhoto')); accept.type = 'button'; accept.hidden = true;
       const voice=el('button','sc-soft');voice.type='button';voice.setAttribute('aria-label',t('micLabel'));
       voice.innerHTML='<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/ui-icons.svg#mic"></use></svg>';
-      actions.append(torch, shutter, retake,voice);
+      actions.append(torch, shutter, retake);
+      actions.append(review ? accept : voice);
       // Our own translated button instead of the browser's English "Choose file".
       const pick = el('label', 'sc-pick'); const file = el('input'); file.type = 'file'; file.accept = 'image/jpeg,image/png,image/webp';
       pick.append(el('span', '', t('pickFile')), file);
       const err = el('p', 'sc-err'); err.hidden = true;
       const work = el('canvas'); work.hidden = true;
       box.append(vf, checks, actions, err, pick, work);
+      const lastFocus = document.activeElement;
       document.body.append(box); document.body.classList.add('sc-open');
-      const lastFocus = document.activeElement; close.focus();
+      if(review){box.dataset.voiceRead='true';box.showModal();}
+      close.focus();
 
       // ---------- state ----------
       let stream = null, track = null, loop = null, timer = null, prevGray = null, goodRun = 0, idx = 0, paused = false;
@@ -52,17 +56,23 @@
 
       function finish(result) {
         if (done) return; done = true;
+        if(!result)for(const photo of photos)if(photo)URL.revokeObjectURL(photo.url);
         recognition?.abort();window.BimaVoice?.stop();
         clearInterval(loop); clearTimeout(timer);   // no timer survives closing (QA bug #4)
         if (stream) for (const tr of stream.getTracks()) tr.stop();
         window.removeEventListener('deviceorientation', onOrient);
         document.removeEventListener('keydown', onKey);
+        window.removeEventListener('pagehide', onDismiss);
+        if(box.open)box.close();
         box.remove(); document.body.classList.remove('sc-open');
         lastFocus?.focus?.();
         resolve(result);
       }
+      const onDismiss = () => finish(null);
       const onKey = e => { if (e.key === 'Escape') finish(null); if ((e.key === ' ' || e.key === 'Enter') && document.activeElement === shutter) { e.preventDefault(); snap(); } };
       document.addEventListener('keydown', onKey);
+      window.addEventListener('pagehide', onDismiss);
+      box.addEventListener('close',onDismiss);
       close.addEventListener('click', () => finish(null));
 
       function speak(key, { force = false } = {}) {
@@ -74,7 +84,8 @@
         const s = shots[idx];
         name.textContent = `${idx + 1}/${shots.length} · ${t('shot_' + s)}`; tip.textContent = t('tip_' + s);
         dots.replaceChildren(...shots.map((_, i) => el('span', i < idx ? 'done' : i === idx ? 'now' : '')));
-        frozen.hidden = true; retake.hidden = true; shutter.disabled = !stream; goodRun = 0; paused = false; lastSpoken = '';
+        frozen.hidden = true; retake.hidden = true; accept.hidden = true; file.disabled=false;
+        shutter.disabled = !stream; goodRun = 0; paused = false; lastSpoken = ''; prevGray=null; err.hidden=true;
         say(`${t('shot_' + s)}. ${t('tip_' + s)}`);
       }
 
@@ -107,31 +118,42 @@
         for (const k in ok) ck[k].className = ok[k] ? 'ok' : 'no';
         horizon.style.transform = `rotate(${-(tilt.roll || 0)}deg)`; horizon.classList.toggle('ok', ok.level);
         guide.textContent = t(p || 'g_good'); guide.classList.toggle('good', !p); shutter.classList.toggle('ready', !p);
-        speak(p || 'g_good');
-        goodRun = p ? 0 : goodRun + 1;
+        if(p || !review)speak(p || 'g_good');
+        goodRun = p || window.BimaVoice?.recording ? 0 : goodRun + 1;
         if (goodRun >= AUTO_FRAMES) snap();
       }
 
       // ---------- taking / keeping ----------
       async function snap() {
-        if (paused || !video.videoWidth) return;
+        if (done || paused || !video.videoWidth) return;
         paused = true; goodRun = 0;
         const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0);
         keep(await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92)), 'camera');
       }
-      function keep(blob, origin) {
+      function advance() {
+        if (idx === shots.length - 1) finish(photos.slice());
+        else { idx++; showShot(); }
+      }
+      function keep(blob, origin, warning) {
+        if(done)return;
         if(!blob){paused=false;err.textContent=t('camDenied');err.hidden=false;return;}
         paused = true;
         if(photos[idx]?.url)URL.revokeObjectURL(photos[idx].url);
         const url = URL.createObjectURL(blob);
         photos[idx] = { kind: shots[idx], blob, url, at: Date.now(), place:origin==='camera'?place:null, origin };
         frozen.src = url; frozen.hidden = false; retake.hidden = false; shutter.disabled = true;
+        if(review){
+          accept.hidden=false;file.disabled=true;err.hidden=true;
+          guide.textContent=t(warning || 'reviewPhoto');guide.classList.toggle('good', !warning);
+          say(guide.textContent);return;
+        }
         const last = idx === shots.length - 1;
         const line = last ? t('taken') : `${t('taken')} ${t('nextShot', { shot: t('shot_' + shots[idx + 1]) })}`;
         guide.textContent = line; guide.classList.add('good'); say(line);
         clearTimeout(timer);
-        timer = setTimeout(() => { if (last) finish(photos.slice()); else { idx++; showShot(); } }, ADVANCE_MS);
+        timer = setTimeout(advance, ADVANCE_MS);
       }
+      accept.addEventListener('click',advance);
       retake.addEventListener('click', () => { clearTimeout(timer);if(photos[idx]?.url)URL.revokeObjectURL(photos[idx].url);photos[idx] = undefined; showShot(); });
       voice.addEventListener('click',()=>{
         if(recognition){recognition.stop();return;}
@@ -153,8 +175,10 @@
         const f = file.files[0]; file.value = ''; if (!f) return;
         paused = true; clearTimeout(timer);
         let img;try{img=await createImageBitmap(f);}catch{err.textContent=t('camDenied');err.hidden=false;paused=!stream;return;}
-        if (img) { prevGray = null; const p = problemOf(measure(img, 240, 180), null);
-          img.close?.();if (p) { guide.textContent = t(p); guide.classList.remove('good'); say(t(p)); paused = !stream; return; } }
+        prevGray = null;
+        const p = problemOf(measure(img, 240, 180), null);img.close?.();
+        if(review){keep(f,'gallery',p);return;}
+        if(p){guide.textContent=t(p);guide.classList.remove('good');say(t(p));paused=!stream;return;}
         keep(f, 'gallery');
       });
 
@@ -162,6 +186,7 @@
       (async () => {
         const D = window.DeviceOrientationEvent;
         if (D && typeof D.requestPermission === 'function') {try{await D.requestPermission();}catch{/* Orientation is optional. */}}
+        if(done)return;
         window.addEventListener('deviceorientation', onOrient);
         // Location is not collected implicitly. Imported images have unknown capture provenance.
         showShot();
@@ -172,9 +197,14 @@
           const caps = safe(() => track.getCapabilities(), {}) || {};
           if (caps.focusMode?.includes('continuous')) safe(() => track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }));
           torch.hidden = !caps.torch;
-          video.srcObject = stream; await video.play(); shutter.disabled = false;
+          video.srcObject = stream; await video.play();
+          if(done)return;
+          shutter.disabled = paused;
           loop = setInterval(tick, 250);
         } catch {
+          if(done)return;
+          stream?.getTracks().forEach(tr=>tr.stop());stream=null;
+          if(review && photos[idx])return;
           err.textContent = t('camDenied'); err.hidden = false; shutter.disabled = true; paused = true; say(t('camDenied'));
         }
       })();

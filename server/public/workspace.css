@@ -40,3 +40,12 @@ img.brand-icon{border-radius:10px}
 .case-header p,.case-card p,.row-card p,.evidence-body p{font-size:.875rem}
 .voice-toggle,.voice-quick-stop{border-radius:8px}
 .topbar input{min-width:0}
+
+.guided-camera{margin-bottom:1rem}
+.guided-camera h3{margin:0 0 .25rem}
+.guided-camera .actions{align-items:end}
+.guided-camera label{min-width:min(100%,15rem);margin:0}
+.guided-previews{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.75rem;margin:1rem 0}
+.guided-previews figure{margin:0}
+.guided-previews img{display:block;width:100%;height:9rem;object-fit:contain;background:var(--light);border-radius:8px}
+.guided-previews figcaption{margin-top:.35rem;color:var(--muted)}

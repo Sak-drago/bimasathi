@@ -82,17 +82,97 @@ function renderIntake(){
 }
 async function safeSubmit(event,fn){event.preventDefault();const submit=event.submitter;submit.disabled=true;try{await fn(getForm(event.target));}catch(error){toast(error.message,true);}finally{submit.disabled=false;}}
 const proofNames={crop_photo:'Crop photograph',identity:'Identity proof',crop_proof:'Crop proof',land_record:'Land record',policy:'Policy document',receipt:'Receipt',other:'Other document'};
+const cameraViews={wide:'Wide field',close:'Damage close-up',boundary:'Boundary or landmark'};
+const cameraPlans={pair:['wide','close'],wide:['wide'],close:['close'],boundary:['boundary']};
+const cameraDrafts=new Map();
+const cameraCopy={
+    en:['Keep photo','Review this photo. Keep it or take it again.'],hi:['फोटो रखें','फोटो देखें। इसे रखें या फिर से लें।'],
+    bn:['ছবি রাখুন','ছবি দেখুন। এটি রাখুন অথবা আবার তুলুন।'],gu:['ફોટો રાખો','ફોટો જુઓ. તેને રાખો અથવા ફરી લો.'],
+    kn:['ಫೋಟೋ ಉಳಿಸಿ','ಫೋಟೋ ನೋಡಿ. ಉಳಿಸಿ ಅಥವಾ ಮತ್ತೆ ತೆಗೆಯಿರಿ.'],ml:['ഫോട്ടോ സൂക്ഷിക്കുക','ഫോട്ടോ നോക്കുക. സൂക്ഷിക്കുക അല്ലെങ്കിൽ വീണ്ടും എടുക്കുക.'],
+    mr:['फोटो ठेवा','फोटो पाहा. तो ठेवा किंवा पुन्हा घ्या.'],od:['ଫଟୋ ରଖନ୍ତୁ','ଫଟୋ ଦେଖନ୍ତୁ। ଏହା ରଖନ୍ତୁ କିମ୍ବା ପୁଣି ଉଠାନ୍ତୁ।'],
+    pa:['ਫੋਟੋ ਰੱਖੋ','ਫੋਟੋ ਦੇਖੋ। ਇਸ ਨੂੰ ਰੱਖੋ ਜਾਂ ਦੁਬਾਰਾ ਲਓ।'],ta:['படத்தை வைத்துக்கொள்ளுங்கள்','படத்தைப் பாருங்கள். வைத்துக்கொள்ளுங்கள் அல்லது மீண்டும் எடுங்கள்.'],
+    te:['ఫోటో ఉంచండి','ఫోటో చూడండి. దాన్ని ఉంచండి లేదా మళ్లీ తీయండి.'],
+};
+function canCapture(b){
+    return Boolean(window.SmartCamera) && state.actor.kind==='operator' && state.actor.role!=='readonly' &&
+        b.consents.some(c=>c.kind==='operator'&&c.state==='approved'&&Date.parse(c.expires_at)>Date.now()&&c.scopes.some(scope=>scope==='evidence'||scope==='manage'));
+}
+async function uploadEvidence(caseId,file,details){
+    const response=await fetch('/api/cases/'+encodeURIComponent(caseId)+'/evidence?'+new URLSearchParams(details),{
+        method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','X-Bimasathi-Actor':state.actor.kind},body:file
+    });
+    if(!response.ok){
+        const result=await response.json().catch(()=>null);
+        throw new Error(result?.error || 'The upload could not be completed.');
+    }
+}
+function cameraControls(draft){
+    if(!draft)return `<div class="actions"><label>Camera views<select id="camera-views"><option value="pair">Wide field and damage close-up</option>${Object.entries(cameraViews).map(([key,val])=>`<option value="${key}">${esc(val)}</option>`).join('')}</select></label>${button('Open guided camera','camera-start','', 'primary')}</div>`;
+    const preview=draft.photos.map(photo=>`<figure><img src="${esc(photo.url)}" alt="${esc(cameraViews[photo.kind])}"><figcaption>${esc(cameraViews[photo.kind])}</figcaption></figure>`).join('');
+    return `<div class="guided-previews">${preview}</div><div class="actions"><button id="camera-upload" type="button" class="primary" data-action="camera-upload" ${draft.saving?'disabled':''}>${draft.saving?'Attaching photos…':'Attach photos to case'}</button><button type="button" data-action="camera-discard" ${draft.saving?'disabled':''}>Discard pending photos</button></div>`;
+}
+function showCameraDraft(caseId){
+    if(state.view==='cases'&&state.tab==='evidence'&&state.bundle?.claim.id===caseId&&$('camera-controls'))
+        $('camera-controls').innerHTML=cameraControls(cameraDrafts.get(caseId));
+}
+async function startGuidedCamera(b){
+    if(!canCapture(b))throw new Error('Farmer permission to add evidence is required.');
+    const caseId=b.claim.id;
+    const shots=cameraPlans[$('camera-views').value];
+    const lang=window.BimaSathiI18n?.language || state.lang;
+    const labels=window.BIMA_LANG.text[lang] || window.BIMA_LANG.text.en;
+    const [keepPhoto,reviewPhoto]=cameraCopy[lang] || cameraCopy.en;
+    const copy={...labels,keepPhoto,reviewPhoto,shot_boundary:labels.shot_mark,tip_boundary:labels.tip_mark};
+    const photos=await window.SmartCamera.capture({
+        shots,review:true,t:key=>copy[key] || key,
+        say:text=>window.BimaVoice.speak(text,lang,{endpoint:'/api/voice/speak'})
+    });
+    if(!photos)return;
+    cameraDrafts.set(caseId,{photos:photos.map(photo=>({...photo,requestId:crypto.randomUUID()})),saving:false});
+    showCameraDraft(caseId);
+    $('camera-upload')?.focus();
+}
+async function attachGuidedPhotos(b){
+    const caseId=b.claim.id,draft=cameraDrafts.get(caseId);
+    if(!draft || draft.saving)return;
+    draft.saving=true;
+    showCameraDraft(caseId);
+    try {
+        while(draft.photos.length){
+            const photo=draft.photos[0];
+            const details={filename:photo.blob.name || cameraViews[photo.kind]+'.jpg',view:photo.kind,purpose:'crop_photo',requestId:photo.requestId};
+            if(photo.origin==='camera'){
+                details.camera='true';details.capturedAt=new Date(photo.at).toISOString();
+            }
+            await uploadEvidence(caseId,photo.blob,details);
+            URL.revokeObjectURL(photo.url);
+            draft.photos.shift();
+        }
+    }catch(error){
+        toast('Remaining photos are ready to retry. '+error.message,true);
+    }finally{
+        draft.saving=false;
+        if(!draft.photos.length)cameraDrafts.delete(caseId);
+        showCameraDraft(caseId);
+    }
+    if(!draft.photos.length)toast('Photos saved to case '+caseId+'.');
+    if(state.view==='cases'&&state.tab==='evidence'&&state.bundle?.claim.id===caseId)await refreshCase();
+}
 function renderEvidence(){
  const b=state.bundle;
+ const draft=cameraDrafts.get(b.claim.id);
  const options=Object.entries(proofNames).map(([key,name])=>'<option value="'+key+'">'+esc(name)+'</option>').join('');
  $('tab-content').innerHTML=`<div class="callout">If safe, capture a wide field view, a close-up and a boundary/landmark. Quality flags are suggestions for review; they do not decide eligibility or authenticity.</div><p>Identity proof is optional unless the applicable official process requires it. Prefer a masked copy. Never send OTPs or passwords. Identity proof needs separate permission and is excluded from AI reading.</p><form id="upload-form" class="workspace-form"><div class="form-grid"><label>Original photos / PDF<input id="evidence-upload" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required></label><label>Document purpose<select name="purpose">${options}</select></label><label>View / document type<select name="view"><option value="wide">Wide field</option><option value="close">Damage close-up</option><option value="boundary">Boundary or landmark</option><option value="document">Document</option><option value="other">Other</option></select></label></div><div class="form-actions"><button type="submit" class="primary">Upload originals</button>${button('Open camera task','capture')}${button('Add contextual observation','corroboration')}</div><p>JPEG, PNG, WebP or PDF · 25 MB per file. Originals remain private to authorized case participants.</p></form><div class="evidence-grid">${b.evidence.map((e,i)=>{
  const m=e.metadata||{};
  if(e.restricted)return '<article class="evidence-card"><div class="file-placeholder">'+esc(e.metadata.classificationPending?'Choose file purpose':'Restricted identity proof')+'</div><p>'+esc(e.metadata.classificationPending?'The farmer must choose the file purpose before sharing this original.':'Separate identity permission is required to view this file.')+'</p></article>';
  return `<article class="evidence-card" ${m.purpose==='identity'?'data-sensitive="true"':''}>${e.mime_type.startsWith('image/')?'<img src="/api/evidence/'+esc(e.id)+'?inline=true&actor='+state.actor.kind+'" alt="Original evidence" loading="lazy">':'<div class="file-placeholder">Original document</div>'}<div class="evidence-body"><h3>${i+1}. <span>${esc(proofNames[m.purpose]||'Choose file purpose')}</span></h3>${pill(e.withdrawn_at?'Withdrawn':m.reviewState==='human_reviewed'?'Human reviewed':'Stored, not verified','warn')}<p>${esc(date(e.created_at))}</p>${(e.analysis.flags||[]).map(flag=>'<p class="callout warn">'+esc(flag)+'</p>').join('')}<p data-i18n-raw>${esc((m.notes||[]).map(n=>n.text).join(' · '))}</p><div class="actions"><a class="button" href="/api/evidence/${esc(e.id)}?actor=${state.actor.kind}">Original</a>${button('Save classification','classify-proof',e.id)}${button('Annotate / review','annotate',e.id)}${button('Review source / missing items','document-review',e.id)}${!e.withdrawn_at?button('Withdraw','withdraw',e.id):''}</div><details><summary>Text &amp; provenance</summary><p>${esc(m.extractionMethod||'No extraction')}</p><pre class="document-text">${esc(m.extractedText||'No readable text layer. Review the original or record a source passage manually.')}</pre><code>${esc(e.sha256)}</code></details></div></article>`;
  }).join('')}</div>`;
+ if(canCapture(b) || draft){
+   $('tab-content').insertAdjacentHTML('afterbegin',`<section class="row-card guided-camera"><h3>Guided crop photos</h3><p>Use the live framing and quality prompts when it is safe to take photos. Review each shot before attaching it to the case.</p><div id="camera-controls">${cameraControls(draft)}</div></section>`);
+ }
  $('tab-content').insertAdjacentHTML('beforeend','<h3>Contextual observations</h3>'+b.events.filter(e=>e.kind==='corroboration').map(e=>'<article class="row-card"><p data-i18n-raw>'+esc(e.description)+'</p><p data-i18n-raw>'+esc(e.source)+'</p><p data-i18n-raw>'+esc(e.details.uncertainty)+'</p></article>').join(''));
  $('upload-form').addEventListener('submit',event=>safeSubmit(event,async data=>{
-   for(const file of $('evidence-upload').files){const response=await fetch('/api/cases/'+state.bundle.claim.id+'/evidence?'+new URLSearchParams({filename:file.name,view:data.view,purpose:data.purpose}),{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','X-Bimasathi-Actor':farmerMode?'farmer':'operator'},body:file});const result=await response.json();if(!response.ok)throw new Error(result.error);}
+   for(const file of $('evidence-upload').files)await uploadEvidence(b.claim.id,file,{filename:file.name,view:data.view,purpose:data.purpose});
    toast('Originals received and saved.');await refreshCase();
  }));
 }
@@ -162,6 +242,14 @@ async function action(name,id){
     if(name==='ai-document'){state.tab='assistant';renderCase();$('assistant-evidence').value=id;$('assistant-text').value=t('Explain this document and propose explicitly supported case details. Quote the source and identify uncertainty.','इस दस्तावेज़ को सरल भाषा में समझाएँ। स्रोत का सही अंश दिखाएँ और केवल स्पष्ट जानकारी का प्रस्ताव दें।');return;}
     if(name==='open'){await openCase(id);return;}
     if(name==='tab'){state.tab=id;renderCase();return;}
+    if(name==='camera-start'){await startGuidedCamera(b);return;}
+    if(name==='camera-upload'){await attachGuidedPhotos(b);return;}
+    if(name==='camera-discard'){
+        const draft=cameraDrafts.get(b.claim.id);
+        if(!draft || draft.saving)return;
+        for(const photo of draft.photos)URL.revokeObjectURL(photo.url);
+        cameraDrafts.delete(b.claim.id);showCameraDraft(b.claim.id);return;
+    }
     if(name==='capture'){await showLink('capture');return;}
     if(name==='doc-link'){await showLink('document',id);return;}
     if(name==='pack'){await propose('document',{kind:'pack'});return;}

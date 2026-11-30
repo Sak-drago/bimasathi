@@ -34,3 +34,12 @@ body.sc-open { overflow: hidden; }
 .sc-pick:focus-within { outline: 3px solid #5be08d; }
 .sc-err { width: calc(100% - 24px); max-width: 536px; margin: 10px auto 0; padding: 12px; border-radius: 12px; background: #4a1d1a; color: #ffd6d1; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .sc-horizon { transition: none; } }
+.sc-review { width: min(100% - 1.5rem, 42rem); height: auto; border: 1px solid #374a40; border-radius: 12px; margin: auto; padding: 12px; box-sizing: border-box; }
+.sc-review:not([open]), .sc-review [hidden] { display: none !important; }
+.sc-review::backdrop { background: #0b1712bb; }
+.sc-review .sc-view { width: 100%; max-width: none; aspect-ratio: 4 / 3; max-height: 52dvh; border-radius: 8px; }
+.sc-review .sc-view video, .sc-review .sc-view img { object-fit: contain; }
+.sc-review .sc-actions { display: flex; flex-wrap: wrap; justify-content: center; }
+.sc-review .sc-shutter { width: 56px; height: 56px; padding: 0; }
+.sc-review .sc-accept { background: #164f3b; border-color: #59a683; }
+.sc-review .sc-close { padding: 0; }

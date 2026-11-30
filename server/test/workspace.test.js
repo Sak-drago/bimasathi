@@ -113,6 +113,18 @@ test('complete cross-channel workspace: confirmations, consent, drafts, official
     const ownToken=await transaction(pool,c=>issueToken(c,claim,'capture',`farmer:${farmer.id}`));
     assert.equal((await fetch(`${base}/api/capture/${ownToken}`)).status,200);
     const upload=await fetch(`${base}/api/capture/${ownToken}?view=close`,{method:'POST',headers:{'Content-Type':'image/png'},body:image});assert.equal(upload.status,201);
+    const capturedAt=new Date().toISOString(),photoRequest=randomUUID();
+    const guided=(view='boundary')=>fetch(`${base}/api/cases/${id}/evidence?`+new URLSearchParams({purpose:'crop_photo',view,requestId:photoRequest,camera:'true',capturedAt}),{
+        method:'POST',headers:{cookie,'Content-Type':'image/png'},body:image
+    });
+    assert.equal((await guided()).status,403,'Read permission alone cannot add photos');
+    const guidedConsent=await act(farmer,'consent',{kind:'operator',grantee:'local-administrator',scopes:['evidence'],days:7});
+    await act(farmer,'consent_decide',{id:guidedConsent.consentId,state:'approved'});
+    const photoResponse=await guided();assert.equal(photoResponse.status,201);const photo=await photoResponse.json();
+    assert.equal(photo.metadata.view,'boundary');assert.equal(photo.metadata.deviceCapture,true);
+    assert.equal(photo.metadata.reportedCaptureTime,capturedAt);
+    assert.deepEqual(await (await guided()).json(),{id:photo.id,replayed:true});
+    assert.equal((await guided('wide')).status,409);
     const identity=await(await fetch(`${base}/api/me`,{headers:{cookie}})).json();assert.equal(identity.integrations.ai,false);assert.equal(identity.integrations.wispr,false);
     // WhatsApp can use the same document and task records.
     let seq=0;
