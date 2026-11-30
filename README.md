@@ -1,107 +1,126 @@
-# BimaSathi — WhatsApp and assisted-service workspace
+# BimaSathi
 
-## Run it (judges)
+**Crop insurance claim preparation in the farmer’s own voice.**
 
-No keys, no `.env` file and no setup needed. You only need Docker.
+After crop loss, farmers have to describe the damage, gather evidence, and complete insurer-specific paperwork under deadline pressure. BimaSathi lets a farmer start with a WhatsApp voice note in their own language. It extracts draft answers, asks for missing details, guides evidence collection, and prepares a downloadable claim pack. With the farmer’s permission, an operator can review and continue that same case from the browser.
+
+## Run the judge demo
+
+From the repository root, run this command with Docker Compose v2.
 
 ```sh
-docker compose up
+docker compose up --build
 ```
 
-1. Wait for `BimaSathi listening on port 3000; database ready.` (the first build takes a few minutes).
-2. Open **http://localhost:3000**. Pick a language, then sign in to the operator workspace: leave **Email blank**, password **`bimasathi-demo-operator`** (also shown on the login page).
-3. Five labelled sample farmers are already in the case queue. The **Voice desk** (`/desk.html`) is in the left menu.
-4. Stop with `Ctrl+C`; `docker compose down -v` also deletes the demo database.
+1. Wait for `BimaSathi listening on port 3000; database ready.`
+2. Open [http://localhost:3000](http://localhost:3000). BimaSathi opens at its main screen.
+3. Choose a language and open the operator workspace. Leave **Email** blank and enter **`bimasathi-demo-operator`** as the password. The demo login displays the password.
+4. Open a labelled sample farmer in the case queue. Use **Overview**, **Evidence**, and **Documents** to see the case information and available actions. Open **Voice desk** from the workspace for a guided intake surface.
 
-Port 3000 busy? Run `HOST_PORT=3100 docker compose up` and open http://localhost:3100.
+The command starts the web app and PostgreSQL with no `.env` file or provider credentials. The judge demo includes the operator workspace, sample cases, and case actions. The integration banner identifies optional features whose keys are unset. Select a language and continue using the text and on-screen controls.
 
-Features that need a key show a yellow "key not set" box in the workspace and voice desk, and their API answers `503` with `"code": "KEY_NOT_SET"`. Everything else works without keys.
+Use `Ctrl+C` to stop the foreground run. Docker keeps PostgreSQL and evidence in named volumes. Set `HOST_PORT` to another available port before starting Compose to change the host port.
 
-| Feature | Keys (copy `.env.example` to `.env`) |
+## Product walkthrough
+
+### Farmer on WhatsApp
+
+1. Start the conversation, choose a language, and select **New claim** or **Continue claim**.
+2. Choose the insurer printed on the policy. BimaSathi selects the corresponding SBI General or ICICI Lombard template and asks the questions applicable to that form.
+3. Describe the loss in a voice note or answer one question at a time. BimaSathi proposes details such as crop, loss date, affected area, and location, then asks for remaining answers. Confirmed profile details carry forward to later drafts for that farmer.
+4. Choose a proof category, then attach a photo or PDF. Categories include crop photos, crop proof, land records, policy documents, receipts, and identity proof. An existing profile identity proof can be reused. The guided camera link supports capture and review in the browser.
+5. Review the insurer form, correct individual fields, and explicitly confirm the final review. Download the filled draft form or request a claim preparation pack from **Documents**.
+6. Ask for human help when needed. BimaSathi shows the access request so the farmer can approve its scope for the selected case.
+
+### Operator workspace
+
+The case queue and **Voice desk** give staff an assisted intake surface. Tabs cover intake and review, evidence, documents, tasks, timeline, survey, payment, appeals, permissions, and audit history. Operators can capture or attach evidence, review originals, correct specific fields, prepare documents, and record follow-up actions. With voice enabled, operators can dictate values, navigate case tabs by voice, and read prompts aloud. Staff access is bound to the farmer’s case-level permission, scope, and expiry.
+
+WhatsApp can also issue private browser links for a farmer’s case, capture task, or document. These links open the corresponding owned case or resource. Farmers and consented operators work from the same case record.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Farmer["Farmer on WhatsApp"] <-->|Messages, media, and replies| Meta["Meta WhatsApp Cloud API"]
+    Meta -->|Signed webhook| App["Node.js and Express"]
+    FarmerWeb["Private farmer portal and camera"] <-->|Scoped HTTPS| App
+    Operator["Operator workspace and Voice desk"] <-->|Authenticated HTTPS| App
+    App <-->|Cases, permissions, queues, and audit| DB[("PostgreSQL")]
+    App <-->|Originals and generated PDFs| Volume[("Private evidence volume")]
+    Worker["Background message and delivery worker"] <-->|Inbox and outbox| DB
+    Worker -->|Replies and private links| Meta
+    Worker <-->|Speech and claim understanding| Sarvam["Saaras v4, Sarvam-105B, and Bulbul v4 Flash"]
+    App <-->|Voice desk and read-aloud| Sarvam
+    App --> Local["Local FFmpeg, Poppler, Tesseract, and PDF renderer"]
+    Worker --> Local
+```
+
+| Layer | Responsibility |
 | --- | --- |
-| Voice input (speech to text) | `SARVAM_API_KEY`, `VOICE_ENABLED=true` |
-| Spoken replies (text to speech) | `SARVAM_API_KEY`, `SPEECH_OUTPUT_ENABLED=true` |
-| AI understanding and translation | `SARVAM_API_KEY`, `AI_ENABLED=true` |
-| WhatsApp bot (receive and send) | `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `WHATSAPP_SEND_ENABLED=true` |
-| Your own operator password | `OPERATOR_PASSWORD` (turns demo mode off) |
+| Express and browser UI | Public app shell, private links, operator sessions, case tabs, guided camera, form entry and review |
+| WhatsApp worker | Signature-checked webhook intake, queued processing, media download, message routing, and delivery receipts |
+| Case engine | State transitions, insurer field rules, per-case consent, readbacks, evidence access, and document versions |
+| PostgreSQL | Farmer profiles, case state and revisions, evidence metadata, tasks, document records, inbox and outbox, and audit history |
+| Private file volume | Attachment originals and generated files with checksums, purpose classification, and scoped access |
+| Local utilities | FFmpeg audio normalization, Poppler PDF text extraction, Tesseract OCR, and template-based PDF rendering |
 
-The app uses no AWS, Twilio, Gemini or OpenAI keys.
+## Voice and claim generation
 
-The active runtime is a self-hosted Node.js application, PostgreSQL database and private evidence storage deployed with Docker. WhatsApp and the website share cases, reviewed fields, documents, tasks, consent and audit history. No AWS runtime or managed database is used. Speech uses Sarvam Saaras v4 and Bulbul v4 Flash; AI assistance uses Sarvam-105B with source-linked, unconfirmed suggestions. Document text extraction/OCR runs locally.
+```mermaid
+sequenceDiagram
+    participant F as Farmer
+    participant B as BimaSathi
+    participant S as Sarvam
+    participant C as Case record
 
-The home page opens the operator case workspace. Its navigation includes the voice desk at `/desk.html`. Farmers start claims through WhatsApp and can open private case, capture and document links from the bot. [Sak-drago/bimasathi repository](https://github.com/Sak-drago/bimasathi)
-
-For a fresh clone without keys, run `docker compose up -d --build` and open http://localhost:3000. The app shows its demo operator password only when no private operator password is configured. Add your own private configuration to enable the connected services.
-
-For an existing installation with `.env.selfhost`, use `node scripts/docker-selfhost.js up -d --build`. This helper retains the `bimasathi-selfhost` project name, existing database/evidence volumes and configured host port. Set `COMPOSE_PROJECT_NAME` explicitly if your installation uses another project name. Keep environment files and private ZIP exports out of GitHub.
-
-Open **http://localhost:3100/** for the operator workspace. Sign in as project administrator with a blank email and the existing `OPERATOR_PASSWORD` from ignored `.env.selfhost`. Staff need case-specific farmer approval to access cases.
-
-```powershell
-npm.cmd install
-npm.cmd run setup
-npm.cmd run docker:up
+    F->>B: Send a WhatsApp voice note
+    B->>S: Normalize audio and transcribe with Saaras v4
+    S-->>B: Transcript
+    B->>S: Send transcript, current question, and available actions
+    S-->>B: Sarvam-105B proposes an answer, action, or loss story
+    B->>C: Validate the current step and save supported draft details
+    B-->>F: Read back details or ask the next question
+    F->>B: Attach evidence and confirm the review
+    B->>C: Render the insurer template and save a document version
+    B-->>F: Send the draft download link
 ```
 
-Open http://localhost:3100. Read `OPERATOR_PASSWORD` in the ignored `.env.selfhost` file locally to sign in. Do not paste that file into chat or commit it. Setup preserves any existing `.env.selfhost` and does not reset the database.
+The speech flow supports Hindi, English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil, Telugu, Malayalam, and Odia. The app remembers the selected reply language. Bulbul v4 Flash reads localized replies aloud. The voice model interprets each transcribed WhatsApp note with the current state, so a phrase can answer a field, choose a menu action, or start a multi-field loss account. Case validation preserves exact dates, decimal quantities, and units. The bot asks for clarification when a proposal lacks sufficient support.
 
-See [WHATSAPP_SETUP.md](WHATSAPP_SETUP.md) for the exact Meta steps. Your personal WhatsApp number does not need to be changed. Obtain a separate number for the bot. The existing application token can be reused if it has access to the new number/account.
+The PDF renderer uses the existing SBI General and ICICI Lombard forms and field coordinates in `server/forms`. Form rules determine required and conditional answers, reusable profile details, and evidence gates. A fresh review accompanies changes to material details. Separate records represent candidate values, farmer-confirmed facts, prepared documents, and source-backed official events.
 
-## What works now
+## Evidence, access, and continuity
 
-- WhatsApp introduction, saved language choice, native menus and guided intake across the 11 selected speech languages, with corrections, undo and separate cases.
-- Evidence uploads with crop-photo, identity-proof, crop-proof, land-record, policy and receipt categories; restricted identity access, scoped camera tasks, quality/duplicate flags and original-file history.
-- Human document reading, missing-item concierge, source mismatches, sourced deadline rules, tasks and consented follow-ups.
-- Versioned claim/grievance/request/handover PDFs; farmer approval; separate sourced submission, acknowledgement, survey and payment records.
-- Helper and staff permissions with farmer-only approval, expiry and revocation; named staff roles, audit integrity, scoped analytics and incident counts.
-- Translated operator workspace and private farmer case pages with a language selector, remembered preferences, microphone capture, read-aloud, field dictation, spoken navigation, review confirmation and AI-assisted source reading.
+- **Evidence.** The worker and browser attach originals to the case with a purpose and checksum. Photo quality and duplicate checks help the farmer and operator review submissions. Local document extraction provides source text for authorized policy and notice review. Identity proof uses restricted access.
+- **Access.** Operator sessions, scoped farmer consent, expiring private links, and action previews control case access and changes. Farmers can inspect and revoke active grants. The audit history records case actions and approvals.
+- **Continuity.** The database carries case state across channels. Inbox and outbox IDs, case versions, and upload IDs support retries and keep old interactions from applying to a new step. The service worker caches the public app shell while private case readbacks and files use authenticated requests.
+- **Follow-up.** Cases can hold tasks, survey and payment records, grievance and document request drafts, and operator handover. Operators can record official references with their supporting evidence.
 
-See [FEATURE_COVERAGE.md](FEATURE_COVERAGE.md) for all W01–W28 and O01–O21 mappings, boundaries, WhatsApp commands and access instructions. AI results remain reviewable candidates; live institutional integrations and field-validated dialect accuracy are not asserted.
+## Enable connected services
 
-## Speech and AI setup
+Copy [`.env.example`](.env.example) to `.env` and set the features you want. Compose also reads `.env.selfhost` when present. Keep credentials in those local files. Re-run the Compose command to apply changes.
 
-See [VOICE_AI_SETUP.md](VOICE_AI_SETUP.md) for Sarvam account and Sarvam-105B setup, private configuration, activation, testing, WhatsApp commands, website voice controls, pricing and current limits. The old Wispr source is retained as reference; the active runtime uses the user-approved Sarvam stack.
+| Integration | Configuration |
+| --- | --- |
+| Sarvam voice input | `SARVAM_API_KEY`, `VOICE_ENABLED=true` |
+| Sarvam spoken replies | `SARVAM_API_KEY`, `SPEECH_OUTPUT_ENABLED=true` |
+| Sarvam AI interpretation and localization | `SARVAM_API_KEY`, `AI_ENABLED=true`, `SARVAM_CHAT_MODEL=sarvam-105b` |
+| WhatsApp Cloud API | `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_BUSINESS_NUMBER`, and `WHATSAPP_SEND_ENABLED=true` |
+| Public HTTPS and private links | `PUBLIC_BASE_URL` set to your HTTPS origin |
+| Operator administrator | `OPERATOR_PASSWORD` set to your deployment password |
 
-## Case access
+Set Meta’s callback to `PUBLIC_BASE_URL` followed by `/webhook/whatsapp`. Subscribe the app to the `messages` field and the WhatsApp Business account. Open the registered business number in WhatsApp to start a conversation. For a hosted browser, use HTTPS for camera and microphone permissions.
 
-Send `BIMASATHI`, then `MENU` to **+91 8882726993**. To approve the local operator workspace, send `HUMAN`, select `REQUEST OPERATOR local-administrator`, review the scope and send `APPROVE PERMISSION` followed by the returned ID. `PERMISSIONS` lists or revokes access. Admin accounts do not bypass case consent.
+- [WhatsApp and Meta setup](WHATSAPP_SETUP.md)
+- [Voice and AI configuration](VOICE_AI_SETUP.md)
 
-Send `PORTAL` for a private farmer website link or `CAPTURE` for a camera task. Private links expire and should not be forwarded. Generated PDFs and saved drafts are separate from official submission.
+## Repository map
 
-## Verification
-
-The voice desk shares `CLM-...` cases with WhatsApp and the operator workspace. Staff need farmer-approved access before editing existing cases. Existing case records and private WhatsApp links continue to work.
-
-Voice input/output uses the existing Sarvam settings on all pages: `SARVAM_API_KEY`, `VOICE_ENABLED=true`, `SPEECH_OUTPUT_ENABLED=true`, and `AI_ENABLED=true` with `SARVAM_CHAT_MODEL=sarvam-105b` for interpretation. No new provider key is required. Recognition detects the input language; an explicit spoken/menu language choice controls replies and is remembered. HTTPS and microphone/camera permission are required. The recorder stops after a speech pause, another mic press, or its duration limit. Speech and AI interpretation require a network connection.
-
-The service worker caches the operator shell for offline reloads. API responses, private links and farmer files stay outside the cache. Stable draft/request/upload IDs prevent retry duplication and conflicting changes require a fresh review.
-
-Area decimals are preserved; acres/hectares must be explicit. Local units are not converted from a language preference. Partial dates remain unanswered. Corrections take priority over confirmation. The timer is shown only when a verified case rule supplies a deadline. Camera quality indicators remain advisory and gallery import time is not represented as original capture time.
-
-```powershell
-npm.cmd test
-npm.cmd run test:browser
-node scripts/docker-selfhost.js run --rm --no-deps -e RUN_DB_TESTS=1 -e RUN_DOCUMENT_TESTS=1 -e RUN_AUDIO_TESTS=1 app npm test
-```
-
-The browser suite needs the development dependencies and Playwright Chromium (`npx.cmd playwright install chromium` on a fresh checkout). It uses an isolated mock API and synthetic microphone/audio; it never contacts Meta or a paid model. A custom installed Chromium can be selected with `PLAYWRIGHT_CHROMIUM_PATH`. Regenerate voice-desk translations after dictionary changes with `node scripts/build-desk-copy.js`.
-
-Apply these additive migrations and application changes with `npm.cmd run docker:up`. This preserves the existing database/evidence volumes and running tunnel. Real handset permissions, rural noise/dialect recognition and pronunciation still need physical-device/native-speaker acceptance checks; passing mocked-provider tests does not certify those.
-
-The integration suite uses a unique disposable PostgreSQL schema and removes only that schema. It never sends WhatsApp messages. The production database and evidence use persistent named volumes. `docker:down` retains them; do not use `down -v` unless you intend to erase application data.
-
-## Old source
-
-The earlier AWS/SAM application and React dashboard are excluded from this repository. The active website lives in `server/public`. When switching an existing checkout from the old repository, preserve its uncommitted work in a local backup or stash before checking out this repository; do not overwrite it or reintroduce removed cloud-deployment files. The self-hosted service does not access or migrate historical cloud data.
-
-Use a stable HTTPS domain and keep Docker running on your own machine or a non-AWS server for judging. The optional quick tunnel is temporary; its hostname can change when restarted.
-
-## Dedicated number selected
-
-The user selected **+91 8882726993** and confirmed it is unused on WhatsApp. Its value is saved in private configuration; the personal number remains protected. The new app token and App Secret are now connected. Meta reports the number CONNECTED and VERIFIED. App/account subscriptions are configured, live replies are enabled, and a real WhatsApp message received a delivered reply confirmed by the user.
-
-Once the real Phone Number ID and Messaging/WABA ID are saved locally, run `npm.cmd run whatsapp:finish-setup` **from the host repository**. It verifies the exact number/account, refuses personal/coexistence/unverified numbers, generates and privately saves a two-step PIN only when registration is needed, registers the verified number, subscribes the account with readback, and enables replies/reloads Docker only after Meta confirms the number is connected. Meta's publishing and billing requirements remain applicable.
-
-If the temporary tunnel expires, run `npm.cmd run whatsapp:refresh-webhook` **on the host**. It replaces only the tunnel, checks the public verification challenge, and updates/readbacks the app callback. It uses HTTP/2 to avoid the observed unreliable QUIC connection.
-
-If a replacement tunnel is already running, `node scripts/refresh-webhook.js --reuse-tunnel` retries webhook registration without replacing that tunnel or changing its address again.
+| Path | Contents |
+| --- | --- |
+| `docker-compose.yml`, `Dockerfile`, `.env.example` | One-command startup, application image, and optional configuration |
+| `server/public/` | Operator UI, Voice desk, private browser surfaces, language assets, and camera |
+| `server/service.js`, `server/worker.js`, `server/whatsapp-voice.js` | WhatsApp routing, delivery queue, and state-aware voice interpretation |
+| `server/claim-form.js`, `server/forms/` | Insurer workflow, field validation, source templates, and PDF generation |
+| `server/workspace.js`, `server/access.js`, `server/files.js` | Case actions, permissions, and evidence storage |

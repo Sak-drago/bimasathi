@@ -12,8 +12,10 @@ function integrationStatus(config) {
             needs: ['SARVAM_API_KEY', 'SPEECH_OUTPUT_ENABLED=true'] },
         { id: 'ai', label: 'AI understanding and translation', enabled: sarvam && config.aiEnabled === true,
             needs: ['SARVAM_API_KEY', 'AI_ENABLED=true'] },
-        { id: 'whatsapp', label: 'WhatsApp messages', enabled: Boolean(config.metaToken && config.phoneId && config.appSecret),
-            needs: ['META_ACCESS_TOKEN', 'META_PHONE_NUMBER_ID', 'META_APP_SECRET', 'META_VERIFY_TOKEN'] },
+        { id: 'whatsapp', label: 'WhatsApp messages', enabled: Boolean(
+            config.metaToken?.trim() && config.phoneId?.trim() && config.appSecret?.trim() &&
+            config.verifyToken?.trim() && config.sendEnabled === true),
+            needs: ['META_ACCESS_TOKEN', 'META_PHONE_NUMBER_ID', 'META_APP_SECRET', 'META_VERIFY_TOKEN', 'WHATSAPP_SEND_ENABLED=true'] },
     ];
 }
 
