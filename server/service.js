@@ -113,12 +113,13 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
             const open = cleanDictation(text).match(/^(?:open|खोलो)\s+(CLM-[A-F0-9]{8})$/iu);
             const helper=cleanDictation(text).match(/^HELPER\s+(CLM-[A-F0-9]{8})$/iu);
             const context={farmer,claim,job,text,config};
+            const continueClaim=/^continue claim$/iu.test(value);
             const skipWorkflow=staleSelection || helper || open || mediaRecord || chosenLanguage || decision || !farmer.intro_sent || farmer.onboarding_pending || !String(text || '').trim();
             let workflow={handled:false};
             if(!skipWorkflow && !isStart(value) && (!welcome.greeting(text)||claim.chat_state?.setting==='quiet')) {
                 workflow=await handlePreferences(client,context) || await claimForms.handleClaimForm(client,context) || await handleWorkflow(client,context);
             }
-            if(!staleSelection&&!workflow.handled&&!chosenLanguage&&!mediaRecord&&!decision&&!open&&!helper&&farmer.intro_sent&&!farmer.onboarding_pending){
+            if(!staleSelection&&!workflow.handled&&!continueClaim&&!chosenLanguage&&!mediaRecord&&!decision&&!open&&!helper&&farmer.intro_sent&&!farmer.onboarding_pending){
                 const guided=require('./guided-input').guidedInput(text,claim,farmer.language);
                 if(guided.reply)workflow={handled:true,reply:guided.reply};
                 else if(guided.text){text=guided.text;value=normalizeInput(text);}
@@ -184,11 +185,13 @@ async function processMessage(pool, job, text, mediaRecord, voiceError = '', con
                     reply=workflow?.reply || 'Case opened. Choose an action below.';
                     taskInteraction=workflow?.interactive;translate=workflow?.translate;
                 }
-            } else if (value === 'cases') {
-                const cases=(await workspace.allowedCases(client,actor)).slice(0,8);
-                reply=cases.map(item=>`${item.id} · ${item.fields.crop || '—'} · ${item.status}`).join('\n')+
-                    (farmer.language==='en'?'\nChoose a case below or start a new one.':'\nनीचे अपना केस चुनें या नया केस शुरू करें।');
-                taskInteraction=chatControls.rows([...cases.map(item=>[`OPEN ${item.id}`,item.id]),['NEW','New case'],['MENU','Main menu']],
+            } else if (value === 'cases' || continueClaim) {
+                const available=await workspace.allowedCases(client,actor);
+                const cases=(continueClaim?available.filter(item=>item.farmer_phone===actor.id&&item.status!=='Closed'):available).slice(0,12);
+                reply=cases.length?cases.map(item=>`${item.id} · ${item.fields.crop || '—'} · ${item.status}`).join('\n')+
+                    (farmer.language==='en'?'\nChoose a case below or say OPEN and its case ID.':'\nनीचे केस चुनें या OPEN और उसकी केस आईडी बोलें।'):
+                    (farmer.language==='en'?'There is no open claim to continue. Choose New claim to begin.':'जारी रखने के लिए कोई खुला क्लेम नहीं है। नया क्लेम चुनें।');
+                taskInteraction=chatControls.rows([...cases.slice(0,8).map(item=>[`OPEN ${item.id}`,item.id]),['NEW','New claim'],['MENU','Main menu']],
                     {prompt:'Your cases',button:'Choose case'});
             } else if (value === 'repeat') {
                 const last = await client.query('SELECT body FROM outbox WHERE recipient=$1 ORDER BY id DESC LIMIT 1', [job.sender]);

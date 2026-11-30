@@ -27,7 +27,7 @@ const reply = (text, interactive) => ({ handled:true, reply:text, interactive, t
 const element = (value, fallback) => Object.hasOwn(commands,value) ? commands[value] : fallback;
 const commands = {
     'form':'CLAIM RESUME', 'fill details':'CLAIM RESUME', 'claim form':'CLAIM RESUME', 'fill my form':'CLAIM RESUME',
-    'start claim form':'CLAIM RESUME', 'resume claim form':'CLAIM RESUME', 'continue claim form':'CLAIM RESUME', 'resume':'CLAIM RESUME',
+    'start claim form':'CLAIM RESUME', 'resume claim form':'CLAIM RESUME', 'continue claim form':'CLAIM RESUME', 'continue claim':'CLAIM RESUME', 'resume':'CLAIM RESUME',
     'फॉर्म भरो':'CLAIM RESUME', 'फॉर्म भरें':'CLAIM RESUME', 'क्लेम फॉर्म':'CLAIM RESUME',
     'select insurer':'CLAIM INSURER', 'choose insurer':'CLAIM INSURER', 'change insurer':'CLAIM INSURER',
     'pdf':'CLAIM DOWNLOAD', 'पीडीएफ':'CLAIM DOWNLOAD',
@@ -265,6 +265,7 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
     if (claim.farmer_phone!==actor.id) return;
     const source=cleanDictation(text);
     const normalized=normalize(source);
+    if(normalized==='continue claim' && claim.status==='Closed')return;
     const form=await getForm(client,claim.id);
     const upload=form&&source.match(/^UPLOAD\s+(\w+)$/iu);
     const operation=element(normalized,upload?`CLAIM PROOF ${upload[1]}`:form && normalized==='proofs'?'CLAIM PROOFS':source);

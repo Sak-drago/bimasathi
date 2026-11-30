@@ -149,7 +149,9 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
         assert.match(json.document.content,/2 hectares/);
         return {bytes,doc:json.document};
     }
-    await chat('BIMASATHI','text');await chat('English');
+    await chat('BIMASATHI','text');
+    const firstMenu=await chat('English');
+    assert.deepEqual(firstMenu.payload.interactive.rows.slice(0,2).map(row=>row.title),['New claim','Continue claim']);
     const start=await chat('fill my form');
     assert.deepEqual(start.payload.interactive.buttons.slice(0,2).map(b=>b.title),['SBI General','ICICI Lombard']);
     const selected=await chat('one');
@@ -172,10 +174,11 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.match(otherTasks.body,/^Main menu/);
     assert.doesNotMatch(otherTasks.body,/Father or spouse name/);
     assert.equal(otherTasks.payload.interactive.button,'Main menu');
+    assert.deepEqual(otherTasks.payload.interactive.rows.slice(0,2).map(row=>row.title),['New claim','Continue claim']);
     const secondary=await tap(otherTasks,'MENU 2');assert.equal(secondary.payload.interactive.button,'More actions');
     const settings=await tap(secondary,'MENU 3');assert.equal(settings.payload.interactive.button,'More settings');
     assert.equal((await tap(settings,'MENU 2')).payload.interactive.button,'More actions');
-    assert.match((await tap(otherTasks,'CLAIM RESUME')).body,/Father or spouse name/);
+    assert.match((await tap(otherTasks,'CONTINUE CLAIM')).body,/Father or spouse name/);
     assert.match((await chat('Sample Parent')).body,/Saved Father or spouse name: Sample Parent/);
     const category=await chat('repeat question');
     const savedCategory=await tap(category,'CLAIM SKIP social_category');
@@ -219,8 +222,14 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.equal((await PDFDocument.load(sbi.bytes)).getForm().getFields().length,2);
     const fresh=await download(await chat('download claim form'));
     assert.equal(fresh.doc.id,sbi.doc.id,'A repeat download refreshes the link for the same version');
-    const one=await chat('new claim');
+    const newClaimMenu=await chat('main menu');
+    const one=await tap(newClaimMenu,'NEW');
     assert.notEqual(one.case_id,case1);
+    assert.match(one.body,/Choose the insurer/);
+    const duplicateNew=await tap(newClaimMenu,'NEW');
+    assert.equal(duplicateNew.case_id,one.case_id,'Repeating an old New claim tap does not create a third case');
+    assert.match(duplicateNew.body,/earlier step/);
+    assert.equal((await getForm(pool,case1)).values.crop_name,'Barley','New claim preserves the previous form');
     await chat('ICICI Lombard');
     const case2=one.case_id,second=await getForm(pool,case2);
     assert.equal(second.values.farmer_name,'Sample Farmer');
@@ -236,6 +245,11 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.match(icici.doc.title,/ICICI Lombard/);
     assert.match(icici.doc.content,/SAMPLE-1103/);
     assert.equal((await PDFDocument.load(icici.bytes)).getForm().getFields().length,0);
+    await pool.query("UPDATE cases SET status='Closed' WHERE id=$1",[case2]);
+    const closedMenu=await chat('MENU','text');
+    assert.deepEqual(closedMenu.payload.interactive.rows.slice(0,2).map(row=>row.title),['New claim','Continue claim']);
+    const continueFromClosed=await tap(closedMenu,'CONTINUE CLAIM');
+    assert.ok(continueFromClosed.payload.interactive.rows.some(row=>row.id===`OPEN ${case1}`));
     await chat('BIMASATHI','text',null,'919999000067');await chat('English','audio',null,'919999000067');
     const outsider=await chat('SBI General','audio',null,'919999000067');
     assert.equal((await getForm(pool,outsider.case_id)).values.farmer_name,undefined);

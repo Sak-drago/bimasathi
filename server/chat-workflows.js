@@ -29,7 +29,7 @@ async function requestAccess(client,actor,caseId,kind,grantee) {
 async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     const actor={kind:'farmer',id:job.sender};
     const t=aliases(text),upper=t.toUpperCase(),en=farmer.language==='en';
-    const globalCommand=['BIMASATHI','LOSS','MENU','MENU 2','MENU 3','LANGUAGES','LANGUAGES 2','FORM','PROOFS','DOCUMENTS','REVIEW','HELP','STATUS','CAPTURE','PORTAL','EVIDENCE','PACK','PREPARATION PACK','APPEAL','POLICY','TASKS','PREFERENCES','SURVEY','PAYMENT','HUMAN','PERMISSIONS','SIMPLER','CASES','NEW','UNDO','REPEAT','CONFIRM','STOP','ENGLISH','HINDI','CHECKLIST','DEADLINE'].includes(upper)
+    const globalCommand=['BIMASATHI','LOSS','MENU','MENU 2','MENU 3','LANGUAGES','LANGUAGES 2','FORM','PROOFS','DOCUMENTS','REVIEW','HELP','STATUS','CAPTURE','PORTAL','EVIDENCE','PACK','PREPARATION PACK','APPEAL','POLICY','TASKS','PREFERENCES','SURVEY','PAYMENT','HUMAN','PERMISSIONS','SIMPLER','CASES','CONTINUE CLAIM','NEW','UNDO','REPEAT','CONFIRM','STOP','ENGLISH','HINDI','CHECKLIST','DEADLINE'].includes(upper)
         || /^(?:NOTE|WITHDRAW|REQUEST|DONE|SNOOZE|REMINDERS|WEATHER|COMMUNITY|RETAIN|DISCREET|LOCATION|QUIET|APPROVE|DENY|REVOKE|CLOSE|REOPEN|FEEDBACK|SEASON|PARCEL|STATE|DISTRICT|SCHEME|PERIL|STAGE|SOWING|POLICY|SURVEY NOTE|PAYMENT ISSUE|CLAIM|READ DOC)\s/iu.test(t)
         || Boolean(command(t));
     const say=(english,hindi)=>en?english:hindi;
@@ -60,9 +60,8 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
         if(state.flow || state.setting || state.claimTemplatePrompt)await client.query(
             "UPDATE cases SET chat_state=chat_state-'flow'-'editField'-'step'-'reason'-'setting'-'claimTemplatePrompt' WHERE id=$1",[claim.id]);
         const menu=await require('./interactive').interaction(client,{actor,claim,input:'MENU'});
-        const hasDraft=menu.rows.some(row=>row.title==='Continue form');
-        return result(say('Main menu. Choose a task below.'+(hasDraft?' You can also keep answering your current form by voice.':''),
-            'मुख्य मेनू। नीचे कोई काम चुनें।'+(hasDraft?' आप अपने फॉर्म का अगला जवाब बोलकर भी दे सकते हैं।':'')),menu);
+        return result(say('Main menu. Choose or say New claim or Continue claim. More tasks are listed below.',
+            'मुख्य मेनू। नया क्लेम या क्लेम जारी रखें चुनें या बोलें। नीचे और काम भी हैं।'),menu);
     }
     if(upper==='MENU 2'||upper==='MENU 3')return result(say('Choose another task below.','नीचे कोई काम चुनें।'),
         await require('./interactive').interaction(client,{actor,claim,input:upper}));

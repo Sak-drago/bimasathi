@@ -43,7 +43,7 @@ async function handlePreferences(client,{farmer,claim,job,text}) {
     const menu=/^(?:preferences|privacy and notifications|settings|सेटिंग्स|पसंद)$/iu.test(value);
     const quiet=/^(?:quiet(?: hours)?|set quiet hours|change quiet hours|शांत समय)$/iu.test(value);
     const clear=()=>client.query("UPDATE cases SET chat_state=chat_state-'setting' WHERE id=$1",[claim.id]);
-    if(readingQuiet && /^(?:menu(?: [23])?|main menu|help|back|cancel|वापस|बंद करो|claim resume|resume claim form|continue claim form)$/iu.test(value)){
+    if(readingQuiet && /^(?:menu(?: [23])?|main menu|help|back|cancel|वापस|बंद करो|claim resume|resume claim form|continue claim(?: form)?)$/iu.test(value)){
         await clear();
         return /menu|help|resume|continue/iu.test(value) ? undefined : preferenceMenu(farmer.preferences,'Quiet hours unchanged.');
     }

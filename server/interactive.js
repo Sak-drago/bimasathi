@@ -15,6 +15,7 @@ const selectedStep=input=>input.match(/^STEP ([a-f0-9]{64}) (.+)$/u);
 const rows=(items,{prompt='Choose an action',button='Open menu'}={})=>({kind:'list',prompt,button,rows:items.map(([id,title])=>({id,title}))});
 const navigation=[
     ['MENU','Main menu','Open menu'],['MENU 2','More actions','Back to more actions'],['MENU 3','More settings'],
+    ['NEW','New claim'],['CONTINUE CLAIM','Continue claim'],
     ['CLAIM RESUME','Continue form','Start claim form','Resume claim form'],['CLAIM REPEAT','Repeat current step','Repeat question'],
     ['STATUS','Case status'],['CASES','Your cases'],['LANGUAGES','Change language'],['HUMAN','Get human help'],
     ['CAPTURE','Camera task'],['PORTAL','Open website','Open case website'],['EVIDENCE','Saved evidence'],
@@ -36,14 +37,14 @@ async function interaction(client,{actor,claim,input,reply,aiSuggestionId,upload
     if(aiSuggestionId&&/ACCEPT AI/.test(reply))return {kind:'buttons',prompt:'Review details',buttons:[{id:`ACCEPT AI ${aiSuggestionId}`,title:'Accept details'},{id:`REJECT AI ${aiSuggestionId}`,title:'Discard'},{id:'FORM',title:'Fill details'}]};
     if(['MENU','MAIN MENU','HELP','BIMASATHI','LOSS'].includes(command)){
         const owns=claim.farmer_phone===actor.id;
-        const form=owns&&await require('./claim-form').getForm(client,claim.id);
         return rows([
-            ...(owns&&claim.status!=='Closed'?[['CLAIM RESUME',form?'Continue form':'Start claim form'],['PROOFS','Photos and proof']]:[]),
+            ['NEW','New claim'],['CONTINUE CLAIM','Continue claim'],
+            ...(owns&&claim.status!=='Closed'?[['PROOFS','Photos and proof']]:[]),
             ['DOCUMENTS','Documents'],['STATUS','Case status'],['CASES','Your cases'],['LANGUAGES','Change language'],
             ['HUMAN','Get human help'],['MENU 2','More actions']
         ],{prompt:'Main menu',button:'Main menu'});
     }
-    if(command==='MENU 2')return rows([['CHECKLIST','Preparation checklist'],['TASKS','Tasks'],['CAPTURE','Camera task'],['PREFERENCES','Privacy and notifications'],['NEW','New case'],['APPEAL','Appeals'],['MENU 3','More settings'],['MENU','Main menu']],{prompt:'More actions',button:'More actions'});
+    if(command==='MENU 2')return rows([['CHECKLIST','Preparation checklist'],['TASKS','Tasks'],['CAPTURE','Camera task'],['PREFERENCES','Privacy and notifications'],['NEW','New claim'],['APPEAL','Appeals'],['MENU 3','More settings'],['MENU','Main menu']],{prompt:'More actions',button:'More actions'});
     if(command==='MENU 3')return rows([['PERMISSIONS','Permissions'],['SURVEY','Survey'],['PAYMENT','Payment'],['SIMPLER','Simpler explanation'],['STOP','Stop replies'],['MENU 2','Back to more actions'],['MENU','Main menu']],{prompt:'More settings',button:'More settings'});
     if(command==='EDIT')return rows([['EDIT crop','Crop'],['EDIT village','Village'],['EDIT date','Loss date'],['EDIT area','Affected area'],['EDIT policy','Policy document'],['REVIEW','Review details'],['MENU','Back']]);
     if(command==='DOCUMENTS')return rows([['CLAIM DOWNLOAD','Download claim form'],['PREPARATION PACK','Preparation pack'],['POLICY','Policy information'],['EVIDENCE','Saved evidence'],['MENU','Main menu']],{prompt:'Documents',button:'Choose document'});
