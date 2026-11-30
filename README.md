@@ -1,8 +1,38 @@
-# BimaSathi
+<p align="center">
+  <img src="docs/assets/bimasathi-mark.png" width="96" alt="BimaSathi crop protection and voice logo">
+</p>
 
-**Crop insurance claim preparation in the farmer’s own voice.**
+<h1 align="center">BimaSathi</h1>
+
+<p align="center"><strong>Crop insurance claim preparation in the farmer’s own voice.</strong></p>
+
+<p align="center">
+  <a href="https://wa.me/918882726993?text=BIMASATHI"><img src="https://img.shields.io/badge/WhatsApp-Try_the_bot-25D366?style=flat-square&logo=whatsapp&logoColor=white" alt="Try BimaSathi on WhatsApp"></a>
+  <img src="https://img.shields.io/badge/Node.js-22.x-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22.x">
+  <img src="https://img.shields.io/badge/PostgreSQL-17+-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 17+">
+  <img src="https://img.shields.io/badge/Docker-Compose_ready-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose ready">
+</p>
+
+<p align="center">
+  <a href="#try-the-whatsapp-bot">WhatsApp bot</a> ·
+  <a href="#run-the-judge-demo">Run the demo</a> ·
+  <a href="#product-walkthrough">Product walkthrough</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#enable-connected-services">Configuration</a>
+</p>
 
 After crop loss, farmers have to describe the damage, gather evidence, and complete insurer-specific paperwork under deadline pressure. BimaSathi lets a farmer start with a WhatsApp voice note in their own language. It extracts draft answers, asks for missing details, guides evidence collection, and prepares a downloadable claim pack. With the farmer’s permission, an operator can review and continue that same case from the browser.
+
+<p align="center">
+  <img src="docs/assets/claim-pipeline.png" width="100%" alt="BimaSathi claim preparation pipeline from farmer voice note to operator review">
+</p>
+
+| Start here | Best for | Entry point |
+| --- | --- | --- |
+| **WhatsApp bot** | Experiencing the farmer journey | Send `BIMASATHI` to **+91 88827 26993** |
+| **Judge demo** | Running the complete local product | `docker compose up --build` |
+| **Hosted workspace** | Reviewing the operator experience | [Open the live workspace](https://bimasathi-production.up.railway.app/) |
+| **Architecture** | Understanding the system design | [Jump to architecture](#architecture) |
 
 ## Try the WhatsApp bot
 
@@ -50,7 +80,18 @@ The case queue and **Voice desk** give staff an assisted intake surface. Tabs co
 
 WhatsApp can also issue private browser links for a farmer’s case, capture task, or document. These links open the corresponding owned case or resource. Farmers and consented operators work from the same case record.
 
+<p align="center">
+  <img src="docs/assets/shared-case-workflow.png" width="100%" alt="Farmer and operator workflows synchronized through one canonical case record">
+</p>
+
 ## Architecture
+
+<p align="center">
+  <img src="docs/assets/technical-architecture.png" width="100%" alt="BimaSathi technical architecture showing channels, application core, services, worker, and durable storage">
+</p>
+
+<details>
+<summary><strong>View the detailed component graph</strong></summary>
 
 ```mermaid
 flowchart LR
@@ -68,6 +109,8 @@ flowchart LR
     Worker --> Local
 ```
 
+</details>
+
 | Layer | Responsibility |
 | --- | --- |
 | Express and browser UI | Public app shell, private links, operator sessions, case tabs, guided camera, form entry and review |
@@ -78,6 +121,13 @@ flowchart LR
 | Local utilities | FFmpeg audio normalization, Poppler PDF text extraction, Tesseract OCR, and template-based PDF rendering |
 
 ## Voice and claim generation
+
+<p align="center">
+  <img src="docs/assets/voice-pipeline.png" width="100%" alt="BimaSathi voice pipeline from input and normalization through transcription, understanding, and response">
+</p>
+
+<details>
+<summary><strong>View the detailed message sequence</strong></summary>
 
 ```mermaid
 sequenceDiagram
@@ -97,6 +147,8 @@ sequenceDiagram
     B->>C: Render the insurer template and save a document version
     B-->>F: Send the draft download link
 ```
+
+</details>
 
 The speech flow supports Hindi, English, Bengali, Gujarati, Kannada, Marathi, Punjabi, Tamil, Telugu, Malayalam, and Odia. The app remembers the selected reply language. Bulbul v4 Flash reads localized replies aloud. The voice model interprets each transcribed WhatsApp note with the current state, so a phrase can answer a field, choose a menu action, or start a multi-field loss account. Case validation preserves exact dates, decimal quantities, and units. The bot asks for clarification when a proposal lacks sufficient support.
 
@@ -136,3 +188,9 @@ Set Meta’s callback to `PUBLIC_BASE_URL` followed by `/webhook/whatsapp`. Subs
 | `server/service.js`, `server/worker.js`, `server/whatsapp-voice.js` | WhatsApp routing, delivery queue, and state-aware voice interpretation |
 | `server/claim-form.js`, `server/forms/` | Insurer workflow, field validation, source templates, and PDF generation |
 | `server/workspace.js`, `server/access.js`, `server/files.js` | Case actions, permissions, and evidence storage |
+| `docs/assets/`, `docs/assets/source/` | README diagrams, monochrome silhouettes, and editable SVG sources |
+| `scripts/render-readme-assets.js` | Rebuilds the README PNG assets from their SVG sources |
+
+---
+
+<p align="center"><strong>Speak. Confirm. Prepare. Follow through.</strong></p>

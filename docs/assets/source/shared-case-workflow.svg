@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="650" viewBox="0 0 1800 650">
+  <rect width="1800" height="650" fill="#0a0c0b"/>
+  <g font-family="Inter, Segoe UI, Arial, sans-serif">
+    <text x="70" y="70" fill="#b8f43d" font-size="18" font-weight="800" letter-spacing="4">SHARED WORKFLOW</text>
+    <text x="70" y="125" fill="#f7f8f6" font-size="45" font-weight="650">Two interfaces. One continuous case.</text>
+    <text x="70" y="165" fill="#8d9790" font-size="20">Farmer and operator actions stay synchronized through the same permissioned record.</text>
+
+    <g transform="translate(70 230)">
+      <rect width="1660" height="116" rx="18" fill="#111512" stroke="#303933"/>
+      <rect width="180" height="116" rx="18" fill="#151c17"/>
+      <circle cx="54" cy="42" r="18" fill="#b8f43d"/>
+      <path d="M32 91c3-21 14-34 29-34 17 0 28 13 31 34" fill="#b8f43d"/>
+      <text x="112" y="54" fill="#b8f43d" font-size="17" font-weight="800" letter-spacing="2">FARMER</text>
+      <text x="112" y="82" fill="#879189" font-size="14">WhatsApp / portal</text>
+      <g transform="translate(220 0)">
+        <path d="M0 58h1200" stroke="#334038" stroke-width="2"/>
+        <g fill="#111512" stroke="#b8f43d" stroke-width="2">
+          <circle cx="90" cy="58" r="10"/><circle cx="390" cy="58" r="10"/><circle cx="690" cy="58" r="10"/><circle cx="990" cy="58" r="10"/>
+        </g>
+        <g fill="#f4f6f3" font-size="18" font-weight="650" text-anchor="middle">
+          <text x="90" y="38">Narrates loss</text><text x="390" y="38">Uploads originals</text><text x="690" y="38">Confirms facts</text><text x="990" y="38">Receives updates</text>
+        </g>
+        <g fill="#7e8982" font-size="14" text-anchor="middle">
+          <text x="90" y="91">voice or text</text><text x="390" y="91">photos and records</text><text x="690" y="91">material details</text><text x="990" y="91">status and reminders</text>
+        </g>
+      </g>
+    </g>
+
+    <g transform="translate(70 386)">
+      <rect width="1660" height="116" rx="18" fill="#111512" stroke="#303933"/>
+      <rect width="180" height="116" rx="18" fill="#151c17"/>
+      <path d="M32 81c4-31 19-47 42-47s38 16 42 47" fill="#f4f6f3"/>
+      <path d="M43 42c0-19 11-32 30-32s31 13 31 32" fill="none" stroke="#b8f43d" stroke-width="8"/>
+      <rect x="98" y="36" width="9" height="27" rx="4" fill="#b8f43d"/>
+      <text x="112" y="54" fill="#b8f43d" font-size="17" font-weight="800" letter-spacing="2">OPERATOR</text>
+      <text x="112" y="82" fill="#879189" font-size="14">Case workspace</text>
+      <g transform="translate(220 0)">
+        <path d="M0 58h1200" stroke="#334038" stroke-width="2"/>
+        <g fill="#111512" stroke="#b8f43d" stroke-width="2">
+          <circle cx="90" cy="58" r="10"/><circle cx="390" cy="58" r="10"/><circle cx="690" cy="58" r="10"/><circle cx="990" cy="58" r="10"/>
+        </g>
+        <g fill="#f4f6f3" font-size="18" font-weight="650" text-anchor="middle">
+          <text x="90" y="38">Assists intake</text><text x="390" y="38">Reviews quality</text><text x="690" y="38">Prepares documents</text><text x="990" y="38">Records follow-up</text>
+        </g>
+        <g fill="#7e8982" font-size="14" text-anchor="middle">
+          <text x="90" y="91">with permission</text><text x="390" y="91">evidence and fields</text><text x="690" y="91">versioned outputs</text><text x="990" y="91">references and proof</text>
+        </g>
+      </g>
+    </g>
+
+    <rect x="250" y="548" width="1300" height="58" rx="14" fill="#111713" stroke="#b8f43d" stroke-width="2"/>
+    <circle cx="293" cy="577" r="13" fill="none" stroke="#b8f43d" stroke-width="3"/>
+    <path d="M286 577h14M293 570v14" stroke="#b8f43d" stroke-width="3"/>
+    <text x="900" y="584" text-anchor="middle" fill="#b8f43d" font-size="18" font-weight="750" letter-spacing="1">CANONICAL CASE  ·  access scope  ·  evidence lineage  ·  document versions  ·  audit history</text>
+  </g>
+</svg>

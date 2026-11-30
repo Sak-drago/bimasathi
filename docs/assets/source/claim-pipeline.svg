@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="720" viewBox="0 0 1800 720">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1">
+      <stop offset="0" stop-color="#080a09"/>
+      <stop offset="1" stop-color="#101410"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".45"/>
+    </filter>
+  </defs>
+  <rect width="1800" height="720" fill="url(#bg)"/>
+  <circle cx="1510" cy="80" r="260" fill="#b8f43d" opacity=".025"/>
+  <circle cx="286" cy="742" r="310" fill="#b8f43d" opacity=".018"/>
+
+  <g font-family="Inter, Segoe UI, Arial, sans-serif">
+    <text x="70" y="72" fill="#b8f43d" font-size="18" font-weight="700" letter-spacing="4">END-TO-END CLAIM PREPARATION</text>
+    <text x="70" y="125" fill="#f7f8f6" font-size="45" font-weight="650">One case. Multiple ways in.</text>
+    <text x="70" y="164" fill="#8d9790" font-size="20">From the farmer's voice to an operator-ready claim pack.</text>
+
+    <line x1="292" y1="354" x2="1508" y2="354" stroke="#354139" stroke-width="4"/>
+    <line x1="292" y1="354" x2="1508" y2="354" stroke="#b8f43d" stroke-width="4" stroke-dasharray="8 18" opacity=".72"/>
+
+    <g filter="url(#shadow)">
+      <circle cx="165" cy="354" r="132" fill="#101713" stroke="#b8f43d" stroke-width="3"/>
+      <g transform="translate(70 225) scale(.45)">
+        <g fill="#fff">
+          <path d="M118 152c4-77 48-121 108-121 62 0 108 48 108 118-22-15-48-22-76-20-46 3-93 25-140 23z"/>
+          <path d="M122 116c42-54 127-67 193-19l-13 27c-54-36-124-27-171 17z" fill="#b8f43d"/>
+          <path d="M131 89c50-40 120-40 172 0l-15 19c-42-29-97-29-139 2z"/>
+          <ellipse cx="220" cy="213" rx="82" ry="91"/>
+          <path d="M174 278h92v76h-92zM58 494c4-103 68-164 161-164s158 61 163 164z"/>
+          <rect x="308" y="251" width="60" height="108" rx="10" fill="#b8f43d"/>
+          <rect x="317" y="262" width="42" height="74" rx="4" fill="#0b0f0d"/>
+          <path d="M290 366c-18-14-15-47 8-57 11-5 22 4 18 15-5 13-6 27 4 37 8 9-4 24-15 17z"/>
+        </g>
+      </g>
+      <circle cx="1635" cy="354" r="132" fill="#101713" stroke="#b8f43d" stroke-width="3"/>
+      <g transform="translate(1540 225) scale(.45)">
+        <g fill="#fff">
+          <path d="M131 194c0-73 36-126 93-126 60 0 99 50 99 126 0 61-41 111-96 111-55 0-96-50-96-111z"/>
+          <path d="M130 201c-22-76 13-158 95-158 81 0 119 75 96 157-15-65-54-86-96-86-45 0-78 28-95 87z"/>
+          <path d="M177 292h95v72h-95zM51 494c9-101 73-159 175-159 103 0 165 58 174 159z"/>
+          <path d="M103 200c0-76 50-139 121-139s122 63 122 139h-20c0-65-42-117-102-117s-101 52-101 117z" fill="#b8f43d"/>
+          <rect x="91" y="185" width="36" height="86" rx="18" fill="#b8f43d"/>
+          <rect x="323" y="185" width="36" height="86" rx="18" fill="#b8f43d"/>
+          <path d="M343 250c0 44-27 67-68 67v-14c33 0 53-17 53-53z" fill="#b8f43d"/>
+          <rect x="257" y="302" width="39" height="16" rx="8" fill="#b8f43d"/>
+          <rect x="151" y="390" width="184" height="104" rx="10" fill="#111713" stroke="#b8f43d" stroke-width="8"/>
+        </g>
+      </g>
+    </g>
+
+    <g text-anchor="middle">
+      <text x="165" y="522" fill="#b8f43d" font-size="17" font-weight="800" letter-spacing="3">FARMER</text>
+      <text x="165" y="551" fill="#a7b0aa" font-size="16">speaks in their language</text>
+      <text x="1635" y="522" fill="#b8f43d" font-size="17" font-weight="800" letter-spacing="3">OPERATOR</text>
+      <text x="1635" y="551" fill="#a7b0aa" font-size="16">reviews with permission</text>
+    </g>
+
+    <g>
+      <g transform="translate(330 254)">
+        <rect width="190" height="200" rx="18" fill="#141916" stroke="#343e38"/>
+        <text x="20" y="32" fill="#b8f43d" font-size="14" font-weight="800">01</text>
+        <path d="M79 50v42a18 18 0 0 0 36 0V50a18 18 0 0 0-36 0zm-13 36v6a31 31 0 0 0 62 0v-6m-31 37v18m-22 0h44" fill="none" stroke="#f3f5f2" stroke-width="7" stroke-linecap="round"/>
+        <text x="20" y="160" fill="#fff" font-size="19" font-weight="700">Voice note</text>
+        <text x="20" y="184" fill="#869089" font-size="14">WhatsApp intake</text>
+      </g>
+      <g transform="translate(555 254)">
+        <rect width="190" height="200" rx="18" fill="#141916" stroke="#343e38"/>
+        <text x="20" y="32" fill="#b8f43d" font-size="14" font-weight="800">02</text>
+        <path d="M58 67h74M58 93h54M58 119h66" stroke="#f3f5f2" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="140" cy="93" r="20" fill="none" stroke="#b8f43d" stroke-width="6"/>
+        <path d="m153 107 17 17" stroke="#b8f43d" stroke-width="6" stroke-linecap="round"/>
+        <text x="20" y="160" fill="#fff" font-size="19" font-weight="700">Extract details</text>
+        <text x="20" y="184" fill="#869089" font-size="14">Ask what is missing</text>
+      </g>
+      <g transform="translate(780 254)">
+        <rect width="190" height="200" rx="18" fill="#141916" stroke="#b8f43d" stroke-width="2"/>
+        <text x="20" y="32" fill="#b8f43d" font-size="14" font-weight="800">03</text>
+        <rect x="55" y="53" width="80" height="70" rx="8" fill="none" stroke="#f3f5f2" stroke-width="6"/>
+        <circle cx="112" cy="74" r="9" fill="#b8f43d"/>
+        <path d="m62 113 22-23 16 15 13-11 17 19" fill="none" stroke="#f3f5f2" stroke-width="6" stroke-linejoin="round"/>
+        <text x="20" y="160" fill="#fff" font-size="19" font-weight="700">Gather evidence</text>
+        <text x="20" y="184" fill="#869089" font-size="14">Photos and records</text>
+      </g>
+      <g transform="translate(1005 254)">
+        <rect width="190" height="200" rx="18" fill="#141916" stroke="#343e38"/>
+        <text x="20" y="32" fill="#b8f43d" font-size="14" font-weight="800">04</text>
+        <circle cx="95" cy="88" r="41" fill="none" stroke="#f3f5f2" stroke-width="6"/>
+        <path d="m72 89 17 17 31-37" fill="none" stroke="#b8f43d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="20" y="160" fill="#fff" font-size="19" font-weight="700">Review facts</text>
+        <text x="20" y="184" fill="#869089" font-size="14">Farmer confirms</text>
+      </g>
+      <g transform="translate(1230 254)">
+        <rect width="190" height="200" rx="18" fill="#141916" stroke="#343e38"/>
+        <text x="20" y="32" fill="#b8f43d" font-size="14" font-weight="800">05</text>
+        <path d="M66 47h50l25 25v58H66z" fill="none" stroke="#f3f5f2" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M116 47v27h25M80 93h46M80 112h35" fill="none" stroke="#b8f43d" stroke-width="6" stroke-linecap="round"/>
+        <text x="20" y="160" fill="#fff" font-size="19" font-weight="700">Prepare pack</text>
+        <text x="20" y="184" fill="#869089" font-size="14">Form + documents</text>
+      </g>
+    </g>
+
+    <rect x="330" y="601" width="1090" height="54" rx="12" fill="#111713" stroke="#3d4a42"/>
+    <text x="875" y="635" text-anchor="middle" fill="#b8f43d" font-size="17" font-weight="700" letter-spacing="1">CANONICAL CASE  ·  PostgreSQL  ·  permissions  ·  version history  ·  audit trail</text>
+  </g>
+</svg>

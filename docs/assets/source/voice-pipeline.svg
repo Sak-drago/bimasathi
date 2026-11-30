@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="560" viewBox="0 0 1800 560">
+  <rect width="1800" height="560" fill="#0a0c0b"/>
+  <g font-family="Inter, Segoe UI, Arial, sans-serif">
+    <text x="70" y="70" fill="#b8f43d" font-size="18" font-weight="800" letter-spacing="4">VOICE PIPELINE</text>
+    <text x="70" y="125" fill="#f7f8f6" font-size="45" font-weight="650">Voice is a workflow, not just a microphone.</text>
+    <text x="70" y="165" fill="#8d9790" font-size="20">Each spoken turn is normalized, interpreted against case state, validated, and read back.</text>
+    <line x1="230" y1="325" x2="1570" y2="325" stroke="#3c473f" stroke-width="4"/>
+    <g>
+      <g transform="translate(80 225)">
+        <rect width="270" height="210" rx="18" fill="#141916" stroke="#343e38"/>
+        <text x="22" y="34" fill="#b8f43d" font-size="14" font-weight="800">01 · INPUT</text>
+        <path d="M113 65v54a22 22 0 0 0 44 0V65a22 22 0 0 0-44 0zm-16 46v8a38 38 0 0 0 76 0v-8" fill="none" stroke="#f4f6f3" stroke-width="7" stroke-linecap="round"/>
+        <text x="22" y="174" fill="#fff" font-size="20" font-weight="700">Voice note</text><text x="22" y="198" fill="#849087" font-size="14">WhatsApp or browser</text>
+      </g>
+      <g transform="translate(420 225)">
+        <rect width="270" height="210" rx="18" fill="#141916" stroke="#343e38"/>
+        <text x="22" y="34" fill="#b8f43d" font-size="14" font-weight="800">02 · NORMALIZE</text>
+        <path d="M54 103h20l13-36 20 75 21-61 19 41 15-19h34" fill="none" stroke="#f4f6f3" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+        <text x="22" y="174" fill="#fff" font-size="20" font-weight="700">Clean audio</text><text x="22" y="198" fill="#849087" font-size="14">FFmpeg · mono 16 kHz</text>
+      </g>
+      <g transform="translate(760 225)">
+        <rect width="270" height="210" rx="18" fill="#141916" stroke="#b8f43d" stroke-width="2"/>
+        <text x="22" y="34" fill="#b8f43d" font-size="14" font-weight="800">03 · TRANSCRIBE</text>
+        <rect x="63" y="62" width="144" height="76" rx="12" fill="none" stroke="#f4f6f3" stroke-width="6"/>
+        <path d="m92 95 12 12 18-26 16 38 15-31 13 19 12-12" fill="none" stroke="#b8f43d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="22" y="174" fill="#fff" font-size="20" font-weight="700">Speech to text</text><text x="22" y="198" fill="#849087" font-size="14">Saaras v4</text>
+      </g>
+      <g transform="translate(1100 225)">
+        <rect width="270" height="210" rx="18" fill="#141916" stroke="#343e38"/>
+        <text x="22" y="34" fill="#b8f43d" font-size="14" font-weight="800">04 · UNDERSTAND</text>
+        <circle cx="135" cy="100" r="48" fill="none" stroke="#f4f6f3" stroke-width="6"/>
+        <path d="M106 101h58M135 71v58M116 80c18 19 18 41 0 60M154 80c-18 19-18 41 0 60" fill="none" stroke="#b8f43d" stroke-width="4"/>
+        <text x="22" y="174" fill="#fff" font-size="20" font-weight="700">State-aware plan</text><text x="22" y="198" fill="#849087" font-size="14">Sarvam-105B + rules</text>
+      </g>
+      <g transform="translate(1440 225)">
+        <rect width="270" height="210" rx="18" fill="#141916" stroke="#b8f43d" stroke-width="2"/>
+        <text x="22" y="34" fill="#b8f43d" font-size="14" font-weight="800">05 · RESPOND</text>
+        <path d="M81 102h28l36-33v66l-36-33H81zm84-28c15 15 15 40 0 56m18-73c27 27 27 70 0 97" fill="none" stroke="#f4f6f3" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="22" y="174" fill="#fff" font-size="20" font-weight="700">Read back</text><text x="22" y="198" fill="#849087" font-size="14">Localized text + Bulbul</text>
+      </g>
+    </g>
+    <text x="900" y="500" text-anchor="middle" fill="#8c9690" font-size="16">Validation preserves exact dates, quantities, units, consent boundaries, and the current case step.</text>
+  </g>
+</svg>
