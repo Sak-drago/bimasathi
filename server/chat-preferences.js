@@ -28,13 +28,14 @@ function parseQuiet(text) {
 function result(reply,interactive){
     return {handled:true,reply,interactive,translate:true};
 }
-const resume = {id:'CLAIM RESUME',title:'Resume claim form'};
+const resume = {id:'CLAIM RESUME',title:'Continue form'};
+const mainMenu = {id:'MENU',title:'Main menu'};
 const list = (prompt,rows) => ({kind:'list',prompt,button:'Choose preference',rows});
 const buttons = (prompt,items) => ({kind:'buttons',prompt,buttons:items});
 function preferenceMenu(prefs, prefix='') {
     const lines=Object.values(options).map(([key,title])=>`${title}: ${prefs[key]?'on':'off'}`);
     return result(`${prefix?prefix+'\n':''}${lines.join('\n')}\nQuiet hours: ${formatHour(prefs.quietStart??20)} to ${formatHour(prefs.quietEnd??8)} India time. Say the preference name to change it.`,
-        list('Preferences',[...Object.entries(options).map(([id,[,title]])=>({id:`PREF ${id}`,title})),{id:'QUIET',title:'Set quiet hours'},resume]));
+        list('Preferences',[...Object.entries(options).map(([id,[,title]])=>({id:`PREF ${id}`,title})),{id:'QUIET',title:'Set quiet hours'},resume,mainMenu]));
 }
 async function handlePreferences(client,{farmer,claim,job,text}) {
     const value=cleanDictation(text);
@@ -42,9 +43,9 @@ async function handlePreferences(client,{farmer,claim,job,text}) {
     const menu=/^(?:preferences|privacy and notifications|settings|सेटिंग्स|पसंद)$/iu.test(value);
     const quiet=/^(?:quiet(?: hours)?|set quiet hours|change quiet hours|शांत समय)$/iu.test(value);
     const clear=()=>client.query("UPDATE cases SET chat_state=chat_state-'setting' WHERE id=$1",[claim.id]);
-    if(readingQuiet && /^(?:menu|back|cancel|वापस|बंद करो|claim resume|resume claim form)$/iu.test(value)){
+    if(readingQuiet && /^(?:menu(?: [23])?|main menu|help|back|cancel|वापस|बंद करो|claim resume|resume claim form|continue claim form)$/iu.test(value)){
         await clear();
-        return /resume/iu.test(value) ? undefined : preferenceMenu(farmer.preferences,'Quiet hours unchanged.');
+        return /menu|help|resume|continue/iu.test(value) ? undefined : preferenceMenu(farmer.preferences,'Quiet hours unchanged.');
     }
     if(menu) {
         if(readingQuiet)await clear();

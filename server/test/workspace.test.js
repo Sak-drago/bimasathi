@@ -130,7 +130,7 @@ test('complete cross-channel workspace: confirmations, consent, drafts, official
     let seq=0;
     async function chat(text){const message={id:`workspace-chat-${++seq}`,sender:farmer.id,phoneId:'123',displayName:'Synthetic farmer',text,type:'text',timestamp:String(Math.floor(Date.now()/1000))};await acceptWebhook(pool,{messages:[message],statuses:[]},config);const job=await claimJob(pool,'inbox');await processMessage(pool,job,text,null,'',config);return(await pool.query('SELECT body FROM outbox WHERE source_id=$1',[job.id])).rows[0].body;}
     await chat('BIMASATHI');await chat('English');await pool.query('UPDATE farmers SET active_case_id=$2,language=\'en\' WHERE phone=$1',[farmer.id,id]);
-    assert.match(await chat('MENU'),/Choose an action/);assert.match(await chat('TASKS'),/No open tasks/);assert.match(await chat('PACK'),/NOT been submitted/);
+    assert.match(await chat('MENU'),/^Main menu/);assert.match(await chat('TASKS'),/No open tasks/);assert.match(await chat('PACK'),/NOT been submitted/);
     assert.match(await chat('PAYMENT'),/deposit/);assert.match(await chat('PORTAL'),/farmer\.html#/);
     assert.match(await chat('APPEAL'),/actual rejection/);assert.match(await chat('TASKS'),/No open tasks/);assert.match(await chat('An actual query asked for a clearer record'),/correction or review/);assert.match(await chat('Please reconsider after reviewing the attached record'),/NOT been submitted/);
     assert.equal((await ws.bundle(pool,farmer,id)).auditIntegrity,true);

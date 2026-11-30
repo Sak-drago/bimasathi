@@ -13,7 +13,7 @@ function needsAI(text, media) {
     if (media) return media.buffer.length <= 10 * 1024 * 1024;
     const value = String(text || '').trim();
     if (!value || isStart(value) || command(value)) return false;
-    if(languageCommand(value)||templateChoice(value)||/^(?:FORM|QUICK REPORT|EDIT|PROOFS|UPLOAD|CLASSIFY|CLAIM)(?:\s|$)/iu.test(value))return false;
+    if(languageCommand(value)||templateChoice(value)||/^(?:FORM|QUICK REPORT|EDIT|PROOFS|UPLOAD|CLASSIFY|CLAIM|STEP [a-f0-9]{64}|MAIN MENU|OPEN MENU|PREPARATION PACK)(?:\s|$)/iu.test(value))return false;
     if(/^CONNECT\s+[a-f0-9]{64}$/iu.test(value))return false;
     if(/^LANGUAGES(?: 2)?[.!।]?$/iu.test(value))return false;
     if (LANGUAGES.some(l => [l.id,l.code,l.name,l.english].some(n => n.toLowerCase() === value.toLowerCase().replace(/^language\s+/i,'')))) return false;
@@ -22,9 +22,10 @@ function needsAI(text, media) {
 }
 async function prepareIncomingAI(pool, config, job, text, media) {
     if (!config.aiEnabled || !config.sarvamKey || !needsAI(text, media)) return;
-    const farmer = (await pool.query('SELECT active_case_id,intro_sent,onboarding_pending FROM farmers WHERE phone=$1', [job.sender])).rows[0];
+    const farmer = (await pool.query('SELECT active_case_id,intro_sent,onboarding_pending,language FROM farmers WHERE phone=$1', [job.sender])).rows[0];
     if(!farmer?.intro_sent||farmer.onboarding_pending)return;
     if (!farmer?.active_case_id) return;
+    if(!media && require('./interactive').navigationAction(text,farmer.language))return;
     const form=await getForm(pool,farmer.active_case_id);
     if(form && !form.paused && !/^READ DOC(?:UMENT)?\s/iu.test(String(text || '')))return;
     const c = await flow.context(pool, { kind: 'farmer', id: job.sender }, farmer.active_case_id);

@@ -2,7 +2,7 @@
 const {randomUUID}=require('node:crypto');
 const ws=require('./workspace');
 const {authorize,actorId}=require('./access');
-const {cleanDictation}=require('./commands');
+const {cleanDictation,command}=require('./commands');
 const {fail,mask}=require('./validation');
 const {PURPOSES,PURPOSE_NAMES}=require('./evidence-policy');
 const {reduceConversation}=require('./conversation');
@@ -11,6 +11,7 @@ const menuEn=`BimaSathi · choose a task\nSTATUS · What happened / next action\
 const menuHi=`बीमासाथी · क्या करना है?\nSTATUS · क्लेम की स्थिति\nCHECKLIST · क्या बाकी है\nCAPTURE · सुरक्षित कैमरा लिंक\nEVIDENCE · फोटो और विवरण\nPOLICY · पॉलिसी/दस्तावेज़ मदद\nPACK · क्लेम का PDF ड्राफ्ट\nAPPEAL · शिकायत का ड्राफ्ट\nTASKS · याद दिलाना\nSURVEY · सर्वे और उपलब्धता\nPAYMENT · भुगतान/समस्या\nHUMAN · सहायक से संपर्क\nPERMISSIONS · मदद की अनुमति\nPORTAL · आपकी निजी वेबसाइट\nPREFERENCES · गोपनीयता और सूचनाएँ\nCASES / NEW · अलग केस\nMENU 2 · और निर्देश\nSTOP · संदेश रोकें`;
 function aliases(text) {
     const t=cleanDictation(text);
+    if(command(t)==='help'||/^(?:main menu|open menu)$/iu.test(t))return 'MENU';
     const match=[[/^(?:मेनू|मदद|help|menu)$/iu,'MENU'],[/^(?:फोटो|तस्वीरें|evidence)$/iu,'EVIDENCE'],[/^(?:शिकायत|अपील|appeal)$/iu,'APPEAL'],[/^(?:इंसान से बात|किसी से बात|human)$/iu,'HUMAN'],[/^(?:पॉलिसी|policy)$/iu,'POLICY'],[/^(?:याद दिलाओ|tasks)$/iu,'TASKS'],[/^(?:सर्वे|survey)$/iu,'SURVEY'],[/^(?:भुगतान|payment)$/iu,'PAYMENT'],[/^(?:अनुमति|permissions)$/iu,'PERMISSIONS'],[/^(?:कैमरा|capture)$/iu,'CAPTURE'],[/^(?:वेबसाइट|portal)$/iu,'PORTAL'],[/^(?:पीडीएफ|pdf|claim pack|pack)$/iu,'PACK'],[/^(?:स्थिति|मेरा क्लेम दिखाओ|status)$/iu,'STATUS'],[/^(?:सरल भाषा में|simpler|explain simply)$/iu,'SIMPLER']].find(([pattern])=>pattern.test(t));
     return match?match[1]:t;
 }
@@ -28,8 +29,9 @@ async function requestAccess(client,actor,caseId,kind,grantee) {
 async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     const actor={kind:'farmer',id:job.sender};
     const t=aliases(text),upper=t.toUpperCase(),en=farmer.language==='en';
-    const globalCommand=['BIMASATHI','LOSS','MENU','MENU 2','MENU 3','LANGUAGES','LANGUAGES 2','FORM','PROOFS','DOCUMENTS','REVIEW','HELP','STATUS','CAPTURE','PORTAL','EVIDENCE','PACK','APPEAL','POLICY','TASKS','PREFERENCES','SURVEY','PAYMENT','HUMAN','PERMISSIONS','SIMPLER','CASES','NEW','UNDO','REPEAT','CONFIRM','STOP','ENGLISH','HINDI','CHECKLIST','DEADLINE'].includes(upper)
-        || /^(?:NOTE|WITHDRAW|REQUEST|DONE|SNOOZE|REMINDERS|WEATHER|COMMUNITY|RETAIN|DISCREET|LOCATION|QUIET|APPROVE|DENY|REVOKE|CLOSE|REOPEN|FEEDBACK|SEASON|PARCEL|STATE|DISTRICT|SCHEME|PERIL|STAGE|SOWING|POLICY|SURVEY NOTE|PAYMENT ISSUE)\s/iu.test(t);
+    const globalCommand=['BIMASATHI','LOSS','MENU','MENU 2','MENU 3','LANGUAGES','LANGUAGES 2','FORM','PROOFS','DOCUMENTS','REVIEW','HELP','STATUS','CAPTURE','PORTAL','EVIDENCE','PACK','PREPARATION PACK','APPEAL','POLICY','TASKS','PREFERENCES','SURVEY','PAYMENT','HUMAN','PERMISSIONS','SIMPLER','CASES','NEW','UNDO','REPEAT','CONFIRM','STOP','ENGLISH','HINDI','CHECKLIST','DEADLINE'].includes(upper)
+        || /^(?:NOTE|WITHDRAW|REQUEST|DONE|SNOOZE|REMINDERS|WEATHER|COMMUNITY|RETAIN|DISCREET|LOCATION|QUIET|APPROVE|DENY|REVOKE|CLOSE|REOPEN|FEEDBACK|SEASON|PARCEL|STATE|DISTRICT|SCHEME|PERIL|STAGE|SOWING|POLICY|SURVEY NOTE|PAYMENT ISSUE|CLAIM|READ DOC)\s/iu.test(t)
+        || Boolean(command(t));
     const say=(english,hindi)=>en?english:hindi;
     const result=(reply,interactive)=>({handled:true,reply,interactive});
     const state=claim.chat_state || {};
@@ -54,8 +56,16 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     const classify=t.match(/^CLASSIFY\s+(\d+)\s+(crop_photo|identity|crop_proof|land_record|policy|receipt|other)$/iu);
     if(classify){const b=await ws.bundle(client,actor,claim.id);const file=b.evidence[Number(classify[1])-1];if(!file)throw fail('Choose an existing evidence number.');await apply('evidence_classify',{id:file.id,purpose:classify[2].toLowerCase()});return result(say('Document purpose saved. This does not verify identity, crop ownership or insurance eligibility.','दस्तावेज़ का प्रकार सुरक्षित है। इससे पहचान, फसल के अधिकार या बीमा पात्रता की पुष्टि नहीं होती।'));}
     if(upper==='CANCEL') {await clear();return result(say('Pending interview cancelled. Your saved case remains. Send MENU.','अभी का सवाल रद्द है। आपका केस सुरक्षित है। MENU भेजें।'));}
-    if(upper==='MENU'||upper==='HELP'){await clear();return result(say('Choose an action below. You can keep speaking or use Fill details for the guided form.','नीचे काम चुनें। अपनी बात बोल सकते हैं या सवालों के साथ जानकारी भरने के लिए Fill details चुनें।'));}
-    if(upper==='MENU 2'||upper==='MENU 3')return result(say('Choose another action from the list. Your saved details remain unchanged.','सूची से अगला काम चुनें। सुरक्षित जानकारी नहीं बदली है।'));
+    if(upper==='MENU'){
+        if(state.flow || state.setting || state.claimTemplatePrompt)await client.query(
+            "UPDATE cases SET chat_state=chat_state-'flow'-'editField'-'step'-'reason'-'setting'-'claimTemplatePrompt' WHERE id=$1",[claim.id]);
+        const menu=await require('./interactive').interaction(client,{actor,claim,input:'MENU'});
+        const hasDraft=menu.rows.some(row=>row.title==='Continue form');
+        return result(say('Main menu. Choose a task below.'+(hasDraft?' You can also keep answering your current form by voice.':''),
+            'मुख्य मेनू। नीचे कोई काम चुनें।'+(hasDraft?' आप अपने फॉर्म का अगला जवाब बोलकर भी दे सकते हैं।':'')),menu);
+    }
+    if(upper==='MENU 2'||upper==='MENU 3')return result(say('Choose another task below.','नीचे कोई काम चुनें।'),
+        await require('./interactive').interaction(client,{actor,claim,input:upper}));
     if(upper==='DOCUMENTS'){const b=await ws.bundle(client,actor,claim.id);return result(say(b.documents.length?'Your saved document versions are available in your private website. Choose a preparation action below.':'No documents prepared yet. Choose a preparation action below.',b.documents.length?'आपके दस्तावेज़ निजी वेबसाइट में सुरक्षित हैं। नीचे तैयारी का काम चुनें।':'अभी दस्तावेज़ नहीं बना है। नीचे तैयारी का काम चुनें।'));}
     if(upper==='SIMPLER') return result(say('Your case is saved here. Saving is not official reporting. Confirm your crop, loss date, area and policy. Get help from the official channel promptly. Send CHECKLIST to see the next step.','आपका केस यहाँ सुरक्षित है। इसे सुरक्षित करना सरकारी या बीमा रिपोर्ट करना नहीं है। फसल, तारीख, क्षेत्र और पॉलिसी जाँचें। अधिकृत चैनल से जल्दी मदद लें। अगला काम जानने के लिए CHECKLIST भेजें।'));
     if(upper==='PORTAL'||upper==='CAPTURE') {
@@ -80,9 +90,11 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
         const b=await ws.bundle(client,actor,claim.id);const e=b.evidence[Number(m[2])-1];if(!e) throw fail('Choose an existing evidence number.');
         if(m[1].toUpperCase()==='NOTE') {await apply('evidence_note',{id:e.id,text:m[3]});return result(say('Observation attached to that file with your attribution.','आपकी टिप्पणी उसी फाइल पर आपके नाम से जुड़ी है।'));}
         const proposal=await ws.preview(client,actor,claim.id,'evidence_withdraw',{id:e.id});
-        return result(say(`Withdraw item ${m[2]} from the working pack? Original retained. Reply APPROVE ACTION ${proposal.id}.`,`फोटो ${m[2]} को काम की सूची से हटाएँ? पुराना सबूत सुरक्षित रहेगा। पुष्टि: APPROVE ACTION ${proposal.id}`));
+        return result(say(`Withdraw item ${m[2]} from the working pack? Original retained. Reply APPROVE ACTION ${proposal.id}.`,`फोटो ${m[2]} को काम की सूची से हटाएँ? पुराना सबूत सुरक्षित रहेगा। पुष्टि: APPROVE ACTION ${proposal.id}`),
+            {kind:'buttons',prompt:'Review withdrawal',buttons:[{id:`APPROVE ACTION ${proposal.id}`,title:'Withdraw file'},{id:'EVIDENCE',title:'Keep file'}]});
     }
-    if(upper==='PACK'||upper==='PREPARATION PACK') return result(await documentReply('pack'));
+    if(upper==='PACK'||upper==='PREPARATION PACK') return result(await documentReply('pack'),{kind:'buttons',prompt:'Claim pack ready',
+        buttons:[{id:'DOCUMENTS',title:'Documents'},{id:'MENU',title:'Main menu'}]});
     async function documentReply(kind,options={}) {
         const r=await apply('document',{kind,...options});
         const link=await ws.portalLink(client,actor,claim,config,'document',r.documentId);
@@ -133,9 +145,15 @@ async function handleWorkflow(client,{farmer,claim,job,text,config}) {
     if(upper==='HUMAN') {
         const staff=(await client.query('SELECT id,name,organization FROM operators WHERE verified AND NOT disabled ORDER BY name LIMIT 10')).rows;
         return result(say('We can prepare a handover without making you repeat your story. Choose an authorized operator, then approve the scope before sharing.\n','बात दोहराए बिना सहायता का सारांश बना सकते हैं। अधिकृत सहायक चुनें, फिर साझा करने की अनुमति दें।\n')+
-            staff.map(o=>`${o.name} · ${o.organization}\nREQUEST OPERATOR ${o.id}`).join('\n')+say('\nYou can also contact the official channel on your policy receipt.','\nअपनी पॉलिसी रसीद के अधिकृत चैनल से भी संपर्क कर सकते हैं।'));
+            staff.map(o=>`${o.name} · ${o.organization}\nREQUEST OPERATOR ${o.id}`).join('\n')+say('\nYou can also contact the official channel on your policy receipt.','\nअपनी पॉलिसी रसीद के अधिकृत चैनल से भी संपर्क कर सकते हैं।'),
+            require('./interactive').rows([...staff.slice(0,8).map(o=>[`REQUEST OPERATOR ${o.id}`,o.name]),['PERMISSIONS','Permissions'],['MENU','Main menu']],{prompt:'Human help',button:'Choose operator'}));
     }
-    m=t.match(/^REQUEST OPERATOR\s+(.+)$/iu);if(m) {const r=await apply('consent',{kind:'operator',grantee:m[1],scopes:['read','edit','evidence','tasks','documents','manage'],days:7});return result(`Scope: read case, propose edits, evidence, tasks, documents and case management; 7 days. Farmer confirmation is still required for material details and sharing.\nAPPROVE PERMISSION ${r.consentId}\nDENY PERMISSION ${r.consentId}`);}
+    m=t.match(/^REQUEST OPERATOR\s+(.+)$/iu);if(m) {
+        const r=await apply('consent',{kind:'operator',grantee:m[1],scopes:['read','edit','evidence','tasks','documents','manage'],days:7});
+        return result(`Scope: read case, propose edits, evidence, tasks, documents and case management; 7 days. Farmer confirmation is still required for material details and sharing.\nAPPROVE PERMISSION ${r.consentId}\nDENY PERMISSION ${r.consentId}`,
+            {kind:'buttons',prompt:'Review case access',buttons:[{id:`APPROVE PERMISSION ${r.consentId}`,title:'Approve access'},
+                {id:`DENY PERMISSION ${r.consentId}`,title:'Decline access'},{id:'MENU',title:'Main menu'}]});
+    }
     if(upper==='PERMISSIONS') {
         ws.owner(actor,claim);const rows=(await client.query('SELECT * FROM case_consents WHERE case_id=$1 ORDER BY created_at DESC LIMIT 20',[claim.id])).rows;
         return result(rows.length?rows.map(c=>`${c.id}\n${c.kind}: ${c.kind==='helper'?mask(c.grantee):c.grantee} · ${c.state}\nScope: ${c.scopes.join(', ')}\nExpires ${new Date(c.expires_at).toISOString()}\nAPPROVE PERMISSION ${c.id}\nDENY PERMISSION ${c.id}\nREVOKE PERMISSION ${c.id}`).join('\n\n').slice(0,3900):say('No permission requests. A helper can send HELPER followed by your case ID. No access is granted until you approve.','अभी अनुमति का अनुरोध नहीं है। सहायक HELPER और आपकी केस ID भेज सकता है। आपकी मंजूरी से पहले कोई जानकारी नहीं मिलेगी।'));

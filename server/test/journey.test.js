@@ -52,11 +52,12 @@ test('AI cannot convert a quoted local unit or invent a date from relative words
 
 test('native WhatsApp lists paginate all languages, use stable IDs and obey Graph payload limits',async()=>{
  const claim={id:'CLM-12345678',farmer_phone:'owner',step:'story'},actor={id:'owner',kind:'farmer'};
+ const client={query:async()=>({rows:[]})};
  const pages=await Promise.all(['LANGUAGES','LANGUAGES 2'].map(input=>interaction(null,{actor,claim,input})));
  assert.equal(pages[0].rows.length,10);assert.equal(pages[1].rows.length,3);
  assert.equal(new Set(pages.flatMap(p=>p.rows.filter(r=>r.id.startsWith('LANGUAGE ')).map(r=>r.id))).size,11);
- for(const language of LANGUAGES)for(const item of [...pages,await interaction(null,{actor,claim,input:'MENU'}),await interaction(null,{actor,claim,input:'MENU 2'}),await interaction(null,{actor,claim,input:'PROOFS'}),await interaction(null,{actor,claim,input:'anything'})]){
-   const p=payload(item,'Synthetic response',language.id);assert.ok(p.body.text.length<=1024);
+ for(const language of LANGUAGES)for(const item of [...pages,...await Promise.all(['MENU','MENU 2','MENU 3','PROOFS','anything'].map(input=>interaction(client,{actor,claim,input})))]){
+   const p=payload(item,'Synthetic response',language.id,'a'.repeat(64));assert.ok(p.body.text.length<=1024);
    if(p.type==='list'){assert.ok(p.action.button.length<=20);assert.ok(p.action.sections[0].rows.length<=10);for(const row of p.action.sections[0].rows){assert.ok(row.title.length<=24);assert.ok(row.title.length>0);assert.ok(row.id.length<=200);}}
    else for(const b of p.action.buttons)assert.ok(b.reply.title.length<=20);
  }

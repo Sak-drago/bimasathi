@@ -38,12 +38,12 @@ async function deliverOutgoing(pool, config, job, dependencies = {}) {
     if(!pieces.length)pieces.push('BimaSathi');
     for(let i=textParts.length;i<pieces.length;i++){
         const response=await send(config,`${config.phoneId}/messages`,{method:'POST',body:{messaging_product:'whatsapp',to:job.recipient,
-            ...(inlineInteraction?{type:'interactive',interactive:interactivePayload(interactive,pieces[i],lang)}:{type:'text',text:{body:pieces[i]}})}});
+            ...(inlineInteraction?{type:'interactive',interactive:interactivePayload(interactive,pieces[i],lang,job.payload.actionRevision)}:{type:'text',text:{body:pieces[i]}})}});
         const id=response.messages?.[0]?.id;if(!id)throw failure('META_NO_RECEIPT');textParts.push(id);textId=textParts[0];
         await pool.query('UPDATE outbox SET text_message_id=$2,text_parts=$3 WHERE id=$1',[job.id,textId,JSON.stringify(textParts)]);
     }
     if(interactive&&!inlineInteraction&&!job.interactive_message_id){
-        const response=await send(config,`${config.phoneId}/messages`,{method:'POST',body:{messaging_product:'whatsapp',to:job.recipient,type:'interactive',interactive:interactivePayload(interactive,'',lang)}});
+        const response=await send(config,`${config.phoneId}/messages`,{method:'POST',body:{messaging_product:'whatsapp',to:job.recipient,type:'interactive',interactive:interactivePayload(interactive,'',lang,job.payload.actionRevision)}});
         const id=response.messages?.[0]?.id;if(!id)throw failure('META_NO_RECEIPT');
         await pool.query('UPDATE outbox SET interactive_message_id=$2 WHERE id=$1',[job.id,id]);
     }
