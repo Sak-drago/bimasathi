@@ -148,12 +148,27 @@ test('WhatsApp insurer flow gates review and download, reuses profile and serves
     assert.match((await chat('download the claim form')).body,/Complete your details/);
     assert.match((await chat('photos and proof')).body,/unlock the proof step/);
     const case1=selected.case_id;
+    const voiceStory='My name is Sample Farmer. On 27th November, 2025, hail damaged 1.5 acres of wheat in Rampur village, Jaipur district, Rajasthan.';
+    const savedStory=await chat(voiceStory);
+    assert.match(savedStory.body,/Farmer name: Sample Farmer\n/);
+    assert.match(savedStory.body,/Father or spouse name/);
+    const captured=(await getForm(pool,case1)).values;
+    assert.deepEqual([captured.farmer_name,captured.crop_name,captured.loss_date,captured.affected_area,captured.village,captured.land_district,captured.land_state],
+        ['Sample Farmer','wheat','2025-11-27',{value:1.5,unit:'acres'},'Rampur','Jaipur','Rajasthan']);
+    // Existing drafts may contain a complete transcript in the name field and
+    // a legacy menu pause. The next voice note repairs the name in that case.
+    await pool.query("UPDATE claim_forms SET state=jsonb_set(jsonb_set(state,'{paused}','true'),'{values,farmer_name}',to_jsonb($2::text)) WHERE case_id=$1",[case1,voiceStory]);
+    assert.match((await chat(voiceStory)).body,/Farmer name: Sample Farmer\n/);
+    const otherTasks=await chat('MENU','text');
+    assert.match(otherTasks.body,/Father or spouse name/);
+    assert.doesNotMatch(otherTasks.body,/resume claim form/i);
+    assert.match((await chat('Sample Parent')).body,/Saved Father or spouse name: Sample Parent/);
     assert.match((await chat('reminders on')).body,/Reminders: on/);
     assert.match((await chat('weather on')).body,/Reminders: on[\s\S]+Weather updates: on/);
     assert.match((await chat('quiet hours')).body,/both different times/);
     assert.match((await chat('Hi')).body,/times were unclear/i,'An open quiet-hours question does not reset to onboarding');
     assert.match((await chat('9 PM to 7 AM')).body,/Quiet hours saved[\s\S]+Reminders: on[\s\S]+Weather updates: on[\s\S]+21:00 to 07:00/);
-    assert.match((await chat('resume claim form')).body,/Farmer name/);
+    assert.match((await chat('repeat question')).body,/Category/);
     await finishFields(case1);
     assert.match((await chat('review form')).body,/Add at least one crop/);
     await chat('identity proof');

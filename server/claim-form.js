@@ -8,20 +8,26 @@ const ws = require('./workspace');
 const { contradictions, fail } = require('./validation');
 const { companies, fields, profileKeys, parseField, normalize, display, indiaDate, hectare } = require('./forms/fields');
 const { renderClaimForm } = require('./forms/render');
+const { formStory } = require('./guided-input');
 
 const templates = { sbi: 'SBI General', icici_lombard: 'ICICI Lombard' };
+const sbiLocationFields = [
+    {key:'land_district',label:'Insured land district',type:'text',required:false},
+    {key:'land_state',label:'Insured land state',type:'text',required:false},
+];
 const proofTypes = { crop_photo:'Crop photos', crop_proof:'Crop proof', land_record:'Land record',
     policy:'Policy document', receipt:'Receipt', identity:'Identity proof', other:'Other document' };
 const buttons = (prompt, items) => ({ kind:'buttons', prompt, buttons:items.map(([id,title])=>({id,title})) });
 const list = (prompt, items) => ({ kind:'list', prompt, button:'Choose option', rows:items.map(([id,title])=>({id,title})) });
 const menu = ['MENU','Main menu'];
 const next = ['CLAIM RESUME','Resume claim form'];
+const otherTasks=/^(?:READ DOC|REQUEST|APPROVE|DENY|REVOKE|NOTE|WITHDRAW|OPEN|HELPER|LANGUAGE|LANGUAGES|PORTAL|CAPTURE|HUMAN|PERMISSIONS|PREFERENCES|TASKS|SURVEY|PAYMENT|EVIDENCE|APPEAL|DOCUMENTS|PREPARATION PACK|MENU [23]|CLOSE|REOPEN|FEEDBACK|ACK|SUBMITTED|ACCEPT AI|REJECT AI)(?:\s|$)/iu;
 const reviewPageSize = 8;
 const reply = (text, interactive) => ({ handled:true, reply:text, interactive, translate:true });
 const element = (value, fallback) => Object.hasOwn(commands,value) ? commands[value] : fallback;
 const commands = {
     'form':'CLAIM RESUME', 'fill details':'CLAIM RESUME', 'claim form':'CLAIM RESUME', 'fill my form':'CLAIM RESUME',
-    'start claim form':'CLAIM RESUME', 'resume claim form':'CLAIM RESUME', 'continue claim form':'CLAIM RESUME',
+    'start claim form':'CLAIM RESUME', 'resume claim form':'CLAIM RESUME', 'continue claim form':'CLAIM RESUME', 'resume':'CLAIM RESUME',
     'फॉर्म भरो':'CLAIM RESUME', 'फॉर्म भरें':'CLAIM RESUME', 'क्लेम फॉर्म':'CLAIM RESUME',
     'select insurer':'CLAIM INSURER', 'choose insurer':'CLAIM INSURER', 'change insurer':'CLAIM INSURER',
     'pack':'CLAIM DOWNLOAD', 'pdf':'CLAIM DOWNLOAD', 'पीडीएफ':'CLAIM DOWNLOAD',
@@ -71,7 +77,8 @@ async function start(client, claim) {
 async function getForm(client, id) {
     const row=(await client.query('SELECT template,state FROM claim_forms WHERE case_id=$1',[id])).rows[0];
     if (!row) return null;
-    return { ...row.state, template:row.template, values:row.state.values || {}, skipped:row.state.skipped || [] };
+    return { ...row.state, paused:row.state.paused==='cancelled'?'cancelled':undefined,
+        template:row.template, values:row.state.values || {}, skipped:row.state.skipped || [] };
 }
 async function save(client, claim, form) {
     const {template,...state}=form;
@@ -94,7 +101,8 @@ function knownValues(claim, farmer, template) {
     const seeded={...fromCase,...profile};
     if (template==='sbi') seeded.farmer_address ||= profile.mailing_address;
     else seeded.mailing_address ||= profile.farmer_address;
-    return Object.fromEntries(fields(template,seeded).filter(f=>seeded[f.key]!=null && (!f.options||Object.hasOwn(f.options,seeded[f.key])))
+    const definitions=template==='sbi'?[...fields(template,seeded),...sbiLocationFields]:fields(template,seeded);
+    return Object.fromEntries(definitions.filter(f=>seeded[f.key]!=null && (!f.options||Object.hasOwn(f.options,seeded[f.key])))
         .map(f=>[f.key,seeded[f.key]]));
 }
 async function evidenceStatus(client, claim) {
@@ -108,7 +116,11 @@ async function evidenceStatus(client, claim) {
     return { current, identity, crop:current.some(file=>['crop_photo','crop_proof'].includes(file.purpose)) };
 }
 const missingField = form => fields(form.template,form.values).find(f=>form.values[f.key] == null && !form.skipped.includes(f.key));
-const available = form => fields(form.template,form.values);
+const available = (form, includeUnansweredLocation = false) => {
+    const templateFields=fields(form.template,form.values);
+    if(form.template==='sbi')templateFields.push(...sbiLocationFields.filter(field=>includeUnansweredLocation || form.values[field.key]!=null));
+    return templateFields;
+};
 const profileQuestions = form => available(form).filter(field=>field.profile || field.key==='mobile_number');
 const missingProfile = form => profileQuestions(form).find(field=>form.values[field.key]==null && !form.skipped.includes(field.key));
 async function reviewProfile(client,claim,form,reason='') {
@@ -234,7 +246,8 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
     const oldCommand=command(source);
     const explicit=/^CLAIM\s/iu.test(operation);
     const choosing=!form && claim.chat_state?.claimTemplatePrompt===true;
-    const inside=form && !form.paused;
+    const otherInterview=['appeal','intake'].includes(claim.chat_state?.flow);
+    const inside=form && !form.paused && !otherInterview;
     if(!explicit && !inside && !choosing && (form || !templateChoice(normalized))) return;
     if(claim.status==='Closed') return explicit ? reply('This claim is closed. Open another draft or request a reopening.',buttons('Closed claim',[menu])) : undefined;
     const match=operation.match(/^CLAIM\s+(\w+)(?:\s+([\s\S]+))?$/iu);
@@ -274,12 +287,16 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
         return prompt(client,actor,claim,chosen,config,known?'I’ve carried forward details already saved for you to review.':'');
     }
     if(!form) return explicit || choosing ? insurerMenu():undefined;
-    if (['resume','menu','help','cancel'].includes(normalized) || oldCommand==='help') {
-        if(normalized==='resume') return prompt(client,actor,claim,form,config);
-        form.paused=true;
-        await save(client,claim,form);
-        return reply('Your claim form is saved. Say resume claim form to return to the current step.',list('Choose a task',[next,
-            ['CLAIM INSURER','Change insurer'],['PORTAL','Open case website'],['HUMAN','Get human help'],['MENU 2','More actions']]));
+    if (['menu','main menu','help','cancel'].includes(normalized) || oldCommand==='help') {
+        if(normalized==='cancel'){
+            form.paused='cancelled';
+            await save(client,claim,form);
+            return reply('Your form is saved. Say continue claim form when you are ready.',buttons('Continue later',[next]));
+        }
+        const currentPrompt=await prompt(client,actor,claim,form,config);
+        return reply(currentPrompt.reply+'\nYou can answer here or choose another task.',list('Other tasks',[
+            ['CLAIM REPEAT','Repeat current step'],['CLAIM INSURER','Change insurer'],['PORTAL','Open case website'],
+            ['HUMAN','Get human help'],['MENU 2','More actions']]));
     }
     if(action==='INSURER') {
         form.picking=true;form.paused=false;await save(client,claim,form);
@@ -287,6 +304,7 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
     }
     if(action==='RESUME') {
         form.paused=false;delete form.picking;delete form.editPage;
+        if(otherInterview)await client.query("UPDATE cases SET chat_state=chat_state-'flow'-'step'-'reason'-'editField' WHERE id=$1",[claim.id]);
         await save(client,claim,form);
         return prompt(client,actor,claim,form,config);
     }
@@ -297,8 +315,7 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
             const proposal=(await client.query('SELECT action FROM action_proposals WHERE id::text=$1 AND case_id=$2',[source.split(/\s+/u).at(-1),claim.id])).rows[0];
             if(proposal?.action==='confirm')return prompt(client,actor,claim,form,config,'Review the selected insurer form to confirm it.');
         }
-        const globals=/^(?:READ DOC|REQUEST|APPROVE|DENY|REVOKE|NOTE|WITHDRAW|OPEN|HELPER|LANGUAGE|LANGUAGES|PORTAL|CAPTURE|HUMAN|PERMISSIONS|PREFERENCES|TASKS|SURVEY|PAYMENT|EVIDENCE|APPEAL|DOCUMENTS|PREPARATION PACK|MENU [23]|CLOSE|REOPEN|FEEDBACK|ACK|SUBMITTED|ACCEPT AI|REJECT AI)(?:\s|$)/iu;
-        if(oldCommand==='new'||oldCommand==='cases'||globals.test(source))return;
+        if(oldCommand==='new'||oldCommand==='cases'||otherTasks.test(source))return;
         if(oldCommand==='repeat') action='REPEAT';
         else if(oldCommand==='status' || oldCommand==='checklist') action='REPEAT';
         else if(normalized==='review') action='REVIEW';
@@ -318,6 +335,26 @@ async function handleClaimForm(client, {farmer,claim,job,text,config}) {
     const last=available(form).find(f=>f.key===form.lastField);
     const current=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missing:missingProfile(form));
     const evidence=await evidenceStatus(client,claim);
+    if(!action && !form.editField && current){
+        const captured=formStory(source,farmer.language);
+        if(captured){
+            const accepted=available(form,true).filter(field=>Object.hasOwn(captured,field.key)&&(
+                form.values[field.key]==null || field.key==='farmer_name'&&parseField(field,form.values[field.key])==null
+            ));
+            if(!accepted.length)return prompt(client,actor,claim,form,config,'Those details are already filled. Say edit field if you need a correction.');
+            for(const field of accepted)form.values[field.key]=captured[field.key];
+            form.skipped=form.skipped.filter(key=>!accepted.some(field=>field.key===key));
+            if(accepted.some(field=>field.profile)){
+                form.profileApproved=false;
+                delete form.profileReview;
+            }
+            if(accepted.some(field=>field.key===current.key))form.lastField=current.key;
+            await invalidate(client,claim,form);
+            await save(client,claim,form);
+            const readback=accepted.map(field=>`${field.label}: ${display(field,form.values[field.key])}`).join('\n');
+            return prompt(client,actor,claim,form,config,`Added these details to your draft for review:\n${readback}`);
+        }
+    }
     if(action==='REPEAT') return prompt(client,actor,claim,form,config);
     if(action==='EDIT' || (action==='BACK'&&!form.review)) {
         if(action==='BACK' && form.uploadPurpose) {
@@ -492,7 +529,8 @@ async function interpretVoice(pool,config,job,transcript) {
     const farmer=(await pool.query('SELECT active_case_id,language FROM farmers WHERE phone=$1',[job.sender])).rows[0];
     if(!farmer?.active_case_id)return transcript;
     const form=await getForm(pool,job.caseId || farmer.active_case_id);
-    if(!form || form.paused || Object.hasOwn(commands,normalize(transcript)) || command(transcript) || /^CLAIM\s/iu.test(transcript))return transcript;
+    if(!form || form.paused || Object.hasOwn(commands,normalize(transcript)) || command(transcript) ||
+        /^(?:CLAIM\s|main menu\b)/iu.test(transcript) || otherTasks.test(cleanDictation(transcript)) || formStory(transcript,farmer.language))return transcript;
     const target=available(form).find(f=>f.key===form.editField) || (form.profileApproved?missingField(form):missingProfile(form));
     const options=target?.options;
     const alreadyValid=target && (parseField(target,transcript)!=null || (options && numbered(transcript,options)));

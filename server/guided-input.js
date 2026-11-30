@@ -30,4 +30,31 @@ function guidedInput(text,claim,lang='hi'){
     if(['review','complete'].includes(claim.step)&&U.tokens(value).length<=3)return {text:value};
     return {needsAI:true};
 }
-module.exports={guidedInput};
+function formStory(text,lang){
+    const value=String(text || '').trim();
+    if(!/(?:\b(?:damage[d]?|destroyed|crop loss|loss date|hailstorm|hail)\b|नुकसान|बर्बाद|ओलावृष्टि)/iu.test(value) ||
+        U.tokens(value).length<8 || /[?？]|\b(?:not|never|either|or|maybe|instead)\b|नहीं|या तो/iu.test(value))return null;
+    const {parseDate,parseField}=require('./forms/fields');
+    const named=value.match(/(?:^|[.!।]\s*)(?:my name is|मेरा नाम)\s+([^,.!।;]*?)(?=\s+(?:and|on)\b|[,!.।;]|$)/iu)?.[1];
+    const farmer_name=named&&parseField({key:'farmer_name',type:'text'},named);
+    const loss=value.replace(/^(?:my name is|मेरा नाम)\s+[^.!।;]+[.!।;]\s*/iu,'');
+    const found=U.parse(loss,{lex,lang});
+    const amounts=U.tokens(loss).filter(word=>Object.values(lex.units).some(unit=>unit.words.some(alias=>word===alias||word===alias+'s')));
+    const area=found.area?.acres!=null&&amounts.length===1
+        ? {value:found.area.n,unit:found.area.unit==='acre'?'acres':'hectares'} : null;
+    const dateParts=[...loss.matchAll(/\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/\d{4}\b|\d{1,2}(?:st|nd|rd|th)?\s+[\p{L}\p{M}]{3,20}\s*,?\s+\d{4}/gu)];
+    const loss_date=dateParts.length===1?parseDate(dateParts[0][0].replace(/,/g,''),'loss_date'):null;
+    // Keep the exact phrase before "village". The general parser can pick
+    // the following district when both labels occur in the same sentence.
+    const village=loss.match(/\b(?:in|at|near)\s+([\p{L}\p{M}][\p{L}\p{M} .'-]{0,42}?)\s+village\b/iu)?.[1];
+    const land_district=loss.match(/\bvillage\s*,\s*([\p{L}\p{M}][\p{L}\p{M} .'-]{0,42}?)\s+district\b/iu)?.[1];
+    const land_state=loss.match(/\bdistrict\s*,\s*([\p{L}\p{M}][\p{L}\p{M} '-]{0,42})(?=[.!।;]|$)/iu)?.[1];
+    const cropMatches=Object.keys(lex.crops).filter(key=>U.parse(loss,{lex:{...lex,crops:{[key]:lex.crops[key]}},lang}).crop);
+    const crop_name=cropMatches.length===1?found.crop:null;
+    const loss_event_summary=/\b(?:damaged|destroyed|loss)\b|नुकसान|बर्बाद/iu.test(loss)?parseField({key:'loss_event_summary',type:'text'},loss):null;
+    const values={farmer_name,crop_name,loss_date,affected_area:area,village,land_village:village,land_district,land_state,loss_event_summary};
+    if(found.cause==='hail'||found.cause==='flood')values.loss_cause_primary=found.cause==='hail'?'hailstorm':'inundation';
+    if([farmer_name,crop_name,loss_date,area,village].filter(Boolean).length<2)return null;
+    return Object.fromEntries(Object.entries(values).filter(([,entry])=>entry));
+}
+module.exports={guidedInput,formStory};

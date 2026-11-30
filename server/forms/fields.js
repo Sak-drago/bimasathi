@@ -190,6 +190,8 @@ function parseField(field, input, now) {
         return /^[^\s@]+@[^\s@]+\.[^\s@.]+$/u.test(email) ? email : null;
     }
     const literal = field.key === 'farmer_name' ? value.replace(/^(?:my name is|मेरा नाम)\s+/iu,'').replace(/\s+है$/u,'') : value;
+    if (['farmer_name','father_name_or_spouse_name'].includes(field.key) &&
+        (!/^[\p{L}\p{M}][\p{L}\p{M} .’'()-]{0,99}$/u.test(literal) || /\.\s+(?:on|the|in|i|my|and|last)\b/iu.test(literal))) return null;
     if (field.key === 'crop_name' && require('../crop-names').genericCrop(literal)) return null;
     if (literal.length > 140 || /\d{12,}/u.test(literal)) return null;
     if (field.key.includes('name') && !['notified_area_name','bank_name'].includes(field.key) && !/\p{L}/u.test(literal)) return null;
