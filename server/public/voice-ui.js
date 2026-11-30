@@ -69,6 +69,21 @@
         const groups=modal?[modal]:[...document.querySelectorAll('nav,.heading-actions,.topbar'),root()];
         return [...new Set(groups.flatMap(g=>[...g.querySelectorAll(selector)]))].filter(n=>visible(n)&&!n.closest('.voice-dock')&&!['review-confirm','logout'].includes(n.id)).slice(0,100);
     }
+    function openCaseTab(text){
+        const command=normalized(text)
+            .replace(/^(?:please\s+)?(?:open|show|go to|navigate to|take me to|switch to)\s+(?:the\s+)?/u,'')
+            .replace(/\s+(?:tab|section|page)$/u,'').trim();
+        const aliases={
+            overview:['overview','case overview'],assistant:['assistant','talk to bimasathi'],intake:['intake','intake and review','review'],
+            evidence:['evidence','proof','proofs','uploaded evidence'],documents:['documents','document'],tasks:['tasks','task'],
+            timeline:['timeline','history'],survey:['survey'],payment:['payment','payments'],appeals:['appeals','appeal','grievance'],
+            permissions:['permissions','permission','access'],audit:['audit','audit history','work record'],
+        };
+        const tabs=[...document.querySelectorAll('.case-tabs [data-action="tab"][data-id]')].filter(visible);
+        const target=tabs.find(tab=>normalized(baseLabel(tab))===command||normalized(tab.dataset.id)===command||aliases[tab.dataset.id]?.includes(command));
+        if(!target)return false;
+        target.click();status(`Opened ${baseLabel(target)}.`);return true;
+    }
     function setValue(node,value){
         if(!visible(node)||node.type==='password'||node.type==='file'||node.type==='hidden')throw new Error('Choose an editable field.');
         if(node.type==='checkbox'){node.checked=/^(yes|true|on|हाँ|हां|चालू)$/iu.test(value)||normalized(value)===normalized(window.BimaSathiI18n?.text('Yes'));}
@@ -106,6 +121,7 @@
             const submit=form.querySelector('button[type="submit"],input[type="submit"]');if(submit)form.requestSubmit(submit);else form.requestSubmit();return;
         }
         if(/^(clear field|साफ करो|खाली करो)$/u.test(value)&&lastTarget){setValue(lastTarget,'');return;}
+        if(openCaseTab(text))return;
         const nodes=controls();const exact=nodes.filter(n=>normalized(label(n))===value||normalized(baseLabel(n))===value);
         if(exact.length===1){const n=exact[0];if(['INPUT','TEXTAREA','SELECT'].includes(n.tagName)){lastTarget=n;n.focus();if(n.type==='email'&&base==='/api/welcome/voice')status('The email field is selected. Say your complete email address.');else await speak(label(n));}else if(!['review-confirm','logout'].includes(n.id))n.click();return;}
         if(exact.length>1){choices=exact.slice(0,10);status('Please identify which item: '+choices.map((n,i)=>`${i+1}. ${label(n)}`).join('; '));return speak(el('voice-status').textContent);}
