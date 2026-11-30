@@ -213,6 +213,7 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   const answer=async text=>{await page.locator('#step-answer').fill(text);await page.locator('#step-submit').click();};
   await answer('My name is Sample Farmer');await page.waitForFunction(()=>document.querySelector('#step-text').textContent==='Date of loss');
   await answer('27 November 2025');await page.getByRole('button',{name:'Crop photos',exact:true}).click();
+  await page.locator('#step-file').waitFor({state:'visible'});
   await page.locator('#claim-file').setInputFiles({name:'crop.png',mimeType:'image/png',buffer:Buffer.from('synthetic image file')});
   await page.locator('#step-upload').click();
   await page.getByRole('button',{name:'Review form',exact:true}).click();
@@ -226,7 +227,8 @@ const {chromium}=require('@playwright/test'),express=require('express'),assert=r
   console.log('PASS browser: home opens insurer flow, supporting files unlock review, and confirmation reveals the PDF on mobile');
   await page.evaluate(()=>{localStorage.setItem('bimasathi-language','en');sessionStorage.setItem('bimasathi-welcomed','true');});
   await page.goto(base+'/operator.html');
-  await page.locator('[data-action=tab][data-id=evidence]').click();
+  await page.locator('[data-action=tab][data-id=evidence]').waitFor({state:'visible'});
+  await page.evaluate(()=>window.BimaSathiVoice.execute('open evidence tab'));
   await page.evaluate(()=>{
     Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>{
       const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
