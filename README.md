@@ -4,6 +4,12 @@
 
 After crop loss, farmers have to describe the damage, gather evidence, and complete insurer-specific paperwork under deadline pressure. BimaSathi lets a farmer start with a WhatsApp voice note in their own language. It extracts draft answers, asks for missing details, guides evidence collection, and prepares a downloadable claim pack. With the farmer’s permission, an operator can review and continue that same case from the browser.
 
+## Try the WhatsApp bot
+
+Send **`BIMASATHI`** to **+91 88827 26993**, the dedicated BimaSathi business number. You can also open the chat using the link below and tap **Send**. Then choose your language and select **New claim** or **Continue claim**.
+
+[Open BimaSathi on WhatsApp](https://wa.me/918882726993?text=BIMASATHI)
+
 ## Run the judge demo
 
 From the repository root, run this command with Docker Compose v2.
